@@ -13,7 +13,7 @@ public partial class MainWindow
     private TextBlock? closeNote;
     private int LiveTerminalCount => terminalTabs.Count(t=>t.Live);
     private string ExitTerminalNotice => LiveTerminalCount==0 ? "" :
-        $"\n退出会断开 {LiveTerminalCount} 个容器终端，前台任务可能中断。";
+        $"\n退出会关闭 {LiveTerminalCount} 个终端会话，前台任务可能中断。";
 
     private void OnCloseRequested(object? sender, CancelEventArgs e)
     {

@@ -17,7 +17,7 @@ public class Program
         app.InitializeComponent();
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         bool production = Environment.GetCommandLineArgs().Contains("real");
-        bool terminalTest = Environment.GetCommandLineArgs().Contains("--terminal");
+        bool terminalTest = Environment.GetCommandLineArgs().Any(s=>s is "--terminal" or "--unified");
         if (production && (terminalTest || Environment.GetCommandLineArgs().Contains("e2e"))) throw new InvalidOperationException("Use a separate test workspace.");
         var sandbox = Path.GetFullPath("preview-" + Guid.NewGuid().ToString("N")[..8]);
         string pref = sandbox + ".path";

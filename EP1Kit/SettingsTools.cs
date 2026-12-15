@@ -41,7 +41,7 @@ public partial class MainWindow
             }, "", "link", 30)).MarginOf(0,11,0,11));
         }
         return V(Section("开发终端",
-            SettingRow("默认终端", "从「开发环境」新开的本机终端使用此程序。PowerShell 将跳过个人启动脚本。", shell),
+            SettingRow("默认终端", "从「开发环境」打开或自选版本时默认使用此程序。每个标签可以单独切换。", shell),
             Rule(), SettingRow("起始目录", start, folderActions)),
             Section("工具与版本",
             SettingRow("附加扫描目录", $"已添加 {Opt.DevFolders.Count} 个目录。自动扫描 PATH 和常见安装位置时仅读取文件信息。", Btn("扫描目录", DevFoldersDialog, "folder")), Rule(),

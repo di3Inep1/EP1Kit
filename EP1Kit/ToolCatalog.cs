@@ -48,7 +48,7 @@ public static class ToolCatalog
         {
             CheckUrl(uri);
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-            request.Headers.UserAgent.ParseAdd("EP1Kit/1.7.0");
+            request.Headers.UserAgent.ParseAdd("EP1Kit/"+typeof(ToolCatalog).Assembly.GetName().Version!.ToString(3));
             var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             if (response.IsSuccessStatusCode) return response;
             using (response)

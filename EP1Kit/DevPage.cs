@@ -60,7 +60,7 @@ public partial class MainWindow
         }
         finally
         {
-            if (Current()) { devRefresh.IsEnabled = true; devLaunch.IsEnabled = devInstalls?.Count > 0; devDownloads.IsEnabled = devInstalls != null; }
+            if (Current()) { devRefresh.IsEnabled = true; devLaunch.IsEnabled = devDownloads.IsEnabled = devInstalls != null; }
         }
     }
     private static Grid DevLine(params UIElement[] items) => Cols("1.45* 1.08* 1.15* 2.05* 107", items).MarginOf(19, 0, 11);
@@ -141,15 +141,7 @@ public partial class MainWindow
     }
     private void LaunchDev()
     {
-        try
-        {
-            var selection = DevSelection;
-            if (selection.Count == 0) return;
-            using var proc = Process.Start(DevTools.Terminal(Opt.ShellFolder == "" ? store.Root : Opt.ShellFolder, selection, Opt.ShellKind));
-            if (proc == null) throw new IOException("无法打开终端。");
-            Toast("已打开 EP1Kit 终端，Windows 默认设置保持不变");
-        }
-        catch (Exception ex) { ReportError("终端启动失败", App.ErrorMessage(ex)); }
+        OpenLocal(Opt.ShellKind,DefaultDirectory,DevSelection.ToArray());
     }
     private void SaveDevSettings(Dictionary<string,string> choices, List<string> folders)
     {

@@ -6,7 +6,7 @@ using System.Security.Principal;
 namespace EP1Kit;
 
 // One Engine exec session per tab. The HTTP/1.1 upgrade returns raw, bidirectional PTY bytes.
-public sealed class ContainerTerminal : IDisposable
+public sealed class ContainerTerminal : ITerminalConnection
 {
     private static readonly HashSet<Task> PendingCloses = [];
     private static readonly HttpClient Engine = new(new SocketsHttpHandler
@@ -45,12 +45,25 @@ public sealed class ContainerTerminal : IDisposable
         if (!row.Running || !ValidId(row.Id) || shell is not ("/bin/sh" or "/bin/bash"))
             throw new InvalidOperationException("请选择正在运行的本机容器和有效的 Shell。");
     }
-    public static void External(ContainerRow row, string shell)
+    public static void External(ContainerRow row, string shell) => Launch(row,shell,[]);
+    public static async Task ExternalAsync(ContainerRow row, string shell, ContainerEnvironment? environment = null)
+    {
+        Validate(row,shell);
+        Launch(row,shell,await ContainerTools.VerifiedVariables(row,environment,CancellationToken.None));
+    }
+    private static void Launch(ContainerRow row, string shell, string[] variables)
     {
         Validate(row,shell);
         var start = new ProcessStartInfo(Docker.Cli) { UseShellExecute = false };
         foreach (var key in new[] { "DOCKER_CONTEXT", "DOCKER_HOST", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH" }) start.Environment.Remove(key);
-        foreach (var arg in new[] { "--host", Docker.Host, "exec", "-it", row.Id, shell }) start.ArgumentList.Add(arg);
+        foreach (var arg in new[] { "--host", Docker.Host, "exec", "-it" }) start.ArgumentList.Add(arg);
+        foreach (var setting in variables)
+        {
+            start.ArgumentList.Add("--env");
+            start.ArgumentList.Add(setting);
+        }
+        start.ArgumentList.Add(row.Id);
+        start.ArgumentList.Add(shell);
         using var launched = Process.Start(start) ?? throw new IOException("无法启动本机终端。");
     }
 
@@ -78,9 +91,11 @@ public sealed class ContainerTerminal : IDisposable
         using var doc = JsonDocument.Parse(await result.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false));
         return doc.RootElement.GetProperty(field).GetString() ?? "";
     }
-    public static async Task<ContainerTerminal> ConnectAsync(ContainerRow row, string shell, int cols, int rows, CancellationToken ct)
+    public static async Task<ContainerTerminal> ConnectAsync(ContainerRow row, string shell, int cols, int rows, CancellationToken ct,
+        ContainerEnvironment? environment = null)
     {
         Validate(row,shell);
+        var variables = await ContainerTools.VerifiedVariables(row,environment,ct);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
         var token = deadline.Token;
@@ -93,7 +108,7 @@ public sealed class ContainerTerminal : IDisposable
             using var spec = Json(new
             {
                 AttachStdin=true, AttachStdout=true, AttachStderr=true, Tty=true, ConsoleSize=size,
-                Cmd=new[] { shell }, Env=new[] { "TERM=xterm-256color" }
+                Cmd=new[] { shell }, Env=new[] { "TERM=xterm-256color" }.Concat(variables).ToArray()
             });
             using var create = await Engine.PostAsync($"v{api}/containers/{row.Id}/exec",spec,token).ConfigureAwait(false);
             var id = await Field(create,"Id",token).ConfigureAwait(false);

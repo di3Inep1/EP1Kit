@@ -243,8 +243,16 @@ public static class DevTools
         var selected = Kinds.Select(k => Selected(k, list, choices)).OfType<DevInstall>().ToList();
         var node = selected.FirstOrDefault(s => s.Kind.Key == "node");
         var npm = selected.FirstOrDefault(s => s.Kind.Key == "npm");
-        if (node != null && npm != null && !Paths.Equals(npm.FilePath, choices.GetValueOrDefault("npm")) && list.FirstOrDefault(s => s.Kind.Key == "npm" && Paths.Equals(s.Bin,node.Bin)) is DevInstall paired)
-            selected[selected.IndexOf(npm)] = paired;
+        if (node != null && npm != null && !Paths.Equals(npm.FilePath, choices.GetValueOrDefault("npm")))
+        {
+            // A portable Node may ship without npm. Another Node's npm.cmd can invoke its
+            // adjacent node.exe, so prefer a standalone package manager in that case.
+            var available = list.Where(s => s.Kind.Key == "npm");
+            var paired = available.FirstOrDefault(s => Paths.Equals(s.Bin,node.Bin))
+                ?? available.FirstOrDefault(s => !File.Exists(Path.Combine(s.Bin,"node.exe")) &&
+                    ToolInstaller.Compatible(node.Version,s.Requirement));
+            if (paired != null) selected[selected.IndexOf(npm)] = paired;
+        }
         return selected;
     }
     public static void Choose(DevInstall item, List<DevInstall> list, Dictionary<string,string> choices, DevInstall? companionChoice = null)
@@ -274,45 +282,29 @@ public static class DevTools
             else if (other == "npm") choices.Remove("npm");
         }
     }
-    public static string ShellBinary(string shell) => shell switch
+    public static string ShellBinary(string shell)
     {
-        "powershell" => Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-        "pwsh" => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"PowerShell\7\pwsh.exe"),
-        "cmd" => Path.Combine(Environment.SystemDirectory, "cmd.exe"),
-        _ => throw new ArgumentException("请选择受支持的终端。")
-    };
-    public static ProcessStartInfo Terminal(string directory, IEnumerable<DevInstall> selected, string shell = "cmd")
+        // Never search a project folder or a selected tool's PATH for the shell.
+        var binary = shell switch
+        {
+            "powershell" => Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            "pwsh" => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"PowerShell\7\pwsh.exe"),
+            "cmd" => Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+            _ => throw new ArgumentException("请选择受支持的终端。")
+        };
+        return Path.IsPathFullyQualified(binary) ? binary : "";
+    }
+    public static ProcessStartInfo Terminal(string directory, IEnumerable<DevInstall> selected, string shell = "cmd", string? workspace = null)
     {
-        if (!Directory.Exists(directory) || !Regex.IsMatch(directory, @"^[A-Za-z]:[\\/]"))
+        if (string.IsNullOrWhiteSpace(directory) || !Regex.IsMatch(directory, @"^[A-Za-z]:[\\/]") || !Directory.Exists(directory))
             throw new DirectoryNotFoundException("终端起始目录不可用，请在「偏好设置 → 开发与终端」中重新选择。");
         string binary = ShellBinary(shell);
-        if (!File.Exists(binary)) throw new FileNotFoundException("未找到所选终端，请到偏好设置中切换。");
+        if (!File.Exists(binary)) throw new FileNotFoundException("未找到所选终端，请安装后重试或选择其他终端。");
         var si = new ProcessStartInfo(binary)
-        { WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = false, WindowStyle = ProcessWindowStyle.Normal };
+        { WorkingDirectory = Path.GetFullPath(directory), UseShellExecute = false, CreateNoWindow = false, WindowStyle = ProcessWindowStyle.Normal };
         if (shell == "cmd") { si.ArgumentList.Add("/D"); si.ArgumentList.Add("/K"); }
         else { si.ArgumentList.Add("-NoLogo"); si.ArgumentList.Add("-NoProfile"); si.ArgumentList.Add("-NoExit"); }
-        var tools = selected.ToList();
-        var bins = new List<string>();
-        foreach (var item in tools)
-        {
-            if (!Allowed(item.FilePath) || !File.Exists(item.FilePath)) throw new IOException(item.Kind.Title + " 路径不可用，请重新扫描。");
-            if (item.Kind.HomeKey is string variable) si.Environment[variable] = item.Home;
-        }
-        // Put independent package managers ahead of any Node.js bundle containing competing commands.
-        var pending = tools.Select(t => t.Bin).Distinct(Paths).ToList();
-        while (pending.Count > 0)
-        {
-            var ready = pending.FirstOrDefault(bin => !tools.Any(t => !Paths.Equals(t.Bin,bin) &&
-                pending.Contains(t.Bin,Paths) && First(t.Kind,[bin]) != null));
-            if (ready == null) throw new IOException("所选版本的命令相互覆盖，请在开发环境中重新选择配套版本。");
-            bins.Add(ready); pending.Remove(ready);
-        }
-        // A shared bin can contain another selected command. Reject inconsistent pairs instead of silently using the wrong version.
-        foreach (var t in tools)
-            if (!Paths.Equals(First(t.Kind, bins), t.FilePath))
-                throw new IOException(t.Kind.Title + " 的命令被另一套工具覆盖。请在开发环境中重新选择配套的版本。");
-        var inherited = (si.Environment["PATH"] ?? "").Split(';').Where(p => !p.Contains("phpstudy", StringComparison.OrdinalIgnoreCase));
-        si.Environment["PATH"] = string.Join(';', bins.Concat(inherited).Distinct(Paths));
+        LocalProfiles.Apply(si, selected.ToList(), workspace);
         return si;
     }
 }

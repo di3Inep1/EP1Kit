@@ -3,7 +3,7 @@ namespace EP1Kit;
 public partial class MainWindow
 {
     private string settingsTab = "general";
-    private static readonly string[] StartTitles = ["服务管理", "Docker 管理", "开发环境", "服务商店", "操作日志"];
+    private static readonly string[] StartTitles = ["服务管理", "Docker 管理", "开发环境", "服务商店", "操作日志", "终端"];
     private static readonly string[] CloseTitles = ["每次询问", "收起到系统托盘", "退出程序"];
     private static readonly string[] ShellTitles = ["命令提示符 (CMD)", "Windows PowerShell", "PowerShell 7"];
     private static string PickTitle(string[] keys, string[] labels, string key) => labels[Math.Max(0,Array.IndexOf(keys,key))];

@@ -4,13 +4,27 @@ using System.Threading.Channels;
 using System.Windows.Threading;
 namespace EP1Kit;
 
+public interface ITerminalConnection : IDisposable
+{
+    Task<int> ReadAsync(Memory<byte> data, CancellationToken ct);
+    Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct);
+    Task ResizeAsync(int cols, int rows, CancellationToken ct);
+}
+
 public partial class MainWindow
 {
-    private sealed class TerminalTab(ContainerRow row, string shell, string title)
+    private sealed class TerminalTab(ContainerRow? row, string shell, string title)
     {
         public string Id { get; } = Guid.NewGuid().ToString("N");
-        public string Title { get; } = title;
-        public ContainerRow Row { get; } = row;
+        public string Title { get; set; } = title;
+        public bool Renamed { get; set; }
+        public ContainerRow? Row { get; } = row;
+        public string Directory { get; set; } = "";
+        public DevInstall[] Tools { get; set; } = [];
+        public string PrimaryTool { get; set; } = "node";
+        public ContainerEnvironment? ContainerEnv { get; set; }
+        public string ExtraBins { get; set; } = "";
+        public string Source => Row?.Name ?? LocalShellName(Shell);
         public string Shell { get; set; } = shell;
         public string State { get; set; } = "连接中";
         public string Error { get; set; } = "";
@@ -19,7 +33,7 @@ public partial class MainWindow
         public int Generation { get; set; }
         public bool Live => State is "已连接" or "连接中";
         public CancellationTokenSource? Stop;
-        public ContainerTerminal? Connection;
+        public ITerminalConnection? Connection;
         public Channel<byte[]>? Input;
         public TaskCompletionSource? Opened, Ack;
         public int ResizeSerial;
@@ -39,7 +53,7 @@ public partial class MainWindow
     private WebView2CompositionControl? terminalWeb;
     private Task? webReady;
     private string? webFailure;
-    private bool OnTerminalPage => page=="engine" && dockerTab=="terminal";
+    private bool OnTerminalPage => page=="terminal";
     private bool TerminalInputAllowed => OnTerminalPage && IsVisible && !Modal && !closed && !working;
     private static Stream Resource(string file) => typeof(MainWindow).Assembly.GetManifestResourceStream("TerminalAssets."+file)
         ?? throw new FileNotFoundException("未找到内嵌终端组件 "+file);
@@ -144,6 +158,7 @@ public partial class MainWindow
         terminalTabs.Clear(); activeTerminal=null;
         ReleaseTerminalWeb();
         ContainerTerminal.WaitForPendingCloses();
+        LocalTerminal.WaitForPendingCloses();
     }
     private void TerminalPost(TerminalTab t,string type,string? text=null)
     {
@@ -237,10 +252,19 @@ public partial class MainWindow
             TerminalPost(t,"open");
             await t.Opened!.Task.WaitAsync(TimeSpan.FromSeconds(10),ct);
             ct.ThrowIfCancellationRequested();
-            var verified=await DockerManager.Current(Opt,t.Row).WaitAsync(ct);
             int cols=t.Cols,rows=t.Rows;
-            ct.ThrowIfCancellationRequested();
-            var session=await ContainerTerminal.ConnectAsync(verified,t.Shell,cols,rows,ct);
+            ITerminalConnection session;
+            if (t.Row is ContainerRow row)
+            {
+                var verified=await DockerManager.Current(Opt,row).WaitAsync(ct);
+                ct.ThrowIfCancellationRequested();
+                session=await ContainerTerminal.ConnectAsync(verified,t.Shell,cols,rows,ct,t.ContainerEnv);
+            }
+            else
+            {
+                var start=DevTools.Terminal(t.Directory,t.Tools,t.Shell,store.Root);
+                session=await LocalTerminal.ConnectAsync(start,cols,rows,ct);
+            }
             if(ct.IsCancellationRequested) {session.Dispose(); return;}
             t.Connection=session;
             t.Input=Channel.CreateBounded<byte[]>(new BoundedChannelOptions(512){SingleReader=true,SingleWriter=true});
@@ -282,10 +306,11 @@ public partial class MainWindow
             string reason=App.ErrorMessage(e);
             if(webReady?.IsCompletedSuccessfully!=true || t.Opened?.Task.IsCompletedSuccessfully!=true)
                 TerminalWebFailed("无法启动内嵌终端，请检查 Microsoft Edge WebView2 运行时。\n"+reason);
-            else EndTerminal(t,reason+"  ·  请检查容器是否运行，或选择其他 Shell。",t.Connection==null);
+            else EndTerminal(t,reason+(t.Row==null ? "  ·  请检查起始目录和工具版本，或选择其他终端。" :
+                "  ·  请检查容器是否运行，或选择其他 Shell。"),t.Connection==null);
         }
     }
-    private async Task PumpInput(TerminalTab t,ContainerTerminal session,ChannelReader<byte[]> input,CancellationToken ct)
+    private async Task PumpInput(TerminalTab t,ITerminalConnection session,ChannelReader<byte[]> input,CancellationToken ct)
     {
         try
         {

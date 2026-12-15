@@ -14,9 +14,9 @@ public partial class MainWindow : Window
     private bool Modal => Shade.Visibility == Visibility.Visible || ChoosingClose;
     private DateTime lastScan;
     private string page = "home", filter = "", query = "", shopCategory = "";
-    private readonly string[] titles = ["服务管理", "服务商店", "操作日志", "Nginx 配置", "MySQL 数据库", "RabbitMQ 面板", "Docker 管理", "开发环境", "偏好设置"];
-    private readonly string[] pages = ["home", "store", "logs", "nginx", "mysql", "rabbitmq", "engine", "dev", "settings"];
-    private readonly string[] navIcons = ["grid", "shop", "log", "web", "database", "queue", "engine", "terminal", "settings"];
+    private readonly string[] titles = ["服务管理", "服务商店", "操作日志", "Nginx 配置", "MySQL 数据库", "RabbitMQ 面板", "Docker 管理", "开发环境", "终端", "偏好设置"];
+    private readonly string[] pages = ["home", "store", "logs", "nginx", "mysql", "rabbitmq", "engine", "dev", "terminal", "settings"];
+    private readonly string[] navIcons = ["grid", "shop", "log", "web", "database", "queue", "engine", "layers", "terminal", "settings"];
     private readonly List<Button> navItems = [];
     private ContentControl? homeTable, homeMetrics;
     private StackPanel? homeTabs;
@@ -50,10 +50,10 @@ public partial class MainWindow : Window
         }
         SizeChanged += (_, e) =>
         {
-            bool small = e.NewSize.Height < 715;
+            bool small = e.NewSize.Height < 735;
             if (small == compact) return;
             compact = small;
-            foreach (var nav in navItems) nav.Height = compact ? 29 : 36;
+            foreach (var nav in navItems) nav.Height = compact ? 27 : 36;
             foreach (var group in Nav.Children.OfType<TextBlock>())
                 group.MarginOf(15, group.Text == "工作台" ? 0 : compact ? 9 : 17, 0, compact ? 5 : 7);
             if (page == "home") { SizeHome(); UpdateTable(); }
@@ -90,7 +90,7 @@ public partial class MainWindow : Window
         if (working || !ConfirmLeave()) return;
         if (target == "engine" && page != target)
         {
-            if (dockerTab!="terminal" || terminalTabs.Count==0) dockerTab = "containers";
+            dockerTab = "containers";
             dockerFilter = ""; dockerState = 0; showManaged = !Opt.FoldServices; searchExpansion = null;
         }
         if (target == "settings" && page != target) settingsTab = "general";
@@ -118,6 +118,7 @@ public partial class MainWindow : Window
             case "nginx": case "mysql": case "rabbitmq": ToolPage(); break;
             case "engine": DockerPage(); break;
             case "dev": DevPage(); break;
+            case "terminal": Body.Content=null; ShowTerminalDeck(); break;
             case "settings": SettingsPage(); break;
         }
         DrawSide(); DrawFooter();

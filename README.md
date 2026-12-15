@@ -1,6 +1,6 @@
-# EP1Kit 1.8.0 · 你的本地开发工具箱
+# EP1Kit 1.9.0 · 你的本地开发工具箱
 
-在 Windows 上管理开发工具、本地服务和 Docker 容器。可以为旧项目保留一套 MySQL，在同一台电脑上安装另一套版本，并从多个终端标签分别进入容器。
+在 Windows 上管理本地服务、开发环境和 Docker 容器。把 CMD、PowerShell 和容器 Shell 放在同一个窗口，给每个标签选择独立的工具版本和启动配置。
 
 **die in ep1** · [使用说明](使用说明.md) · [迭代计划](ROADMAP.md) · [第三方软件声明](EP1Kit/ThirdPartyNotices.txt)
 
@@ -12,6 +12,7 @@
 | 专用管理页 | 由 EP1Kit 安装并验证身份的本地实例 | 管理 MySQL 数据、测试和回滚 Nginx 配置、查看 RabbitMQ 队列 |
 | Docker 管理 | 本机全部容器，默认折叠 EP1Kit 服务 | 拉取镜像、创建容器、启停、查看日志、打开多标签交互终端 |
 | 开发环境 | Windows 原生 JDK、Node.js、Go、PHP、npm、Composer 等 13 种工具 | 检查更新、校验下载、并存安装、选择终端版本 |
+| 终端 | CMD、Windows PowerShell、PowerShell 7、本机 Docker | 选择当前标签的工具版本，复制启动设置，切换 Shell，后台保留会话 |
 | Windows 服务 | 本机已接入的服务 | 查看状态、启动、停止、重启 |
 
 切换 MySQL 版本会使用独立的数据目录，跨版本带数据需要另外迁移。开发工具的版本选择默认只作用于 EP1Kit 新开的终端，写入 Windows 用户环境变量前会预览、确认并备份。
@@ -31,7 +32,7 @@ dotnet run --project .\EP1Kit\EP1Kit.csproj -c Release --no-build
 
 发布程序位于 `publish\EP1Kit.exe`。开发工具徽标取自 [Devicon](https://devicon.dev/)，由 `@iconify-json/devicon` 1.2.91 提供。`EP1Kit\ToolIcons` 内的 13 个 PNG 会随 WPF 资源一起编译，运行时无需连接图标服务。第三方许可随程序嵌入，原文位于 `EP1Kit\ThirdPartyNotices.txt`。
 
-内嵌容器终端需要本机安装 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。构建时会把 `EP1Kit\TerminalAssets` 中的 HTML、CSS、终端脚本、[xterm.js](https://xtermjs.org/docs/api/terminal/classes/terminal/) 6.0.0 和 `@xterm/addon-fit` 0.11.0 编入程序集。源码包已带这些资源，不需要额外运行 npm 或启动网页服务。
+内嵌本机终端使用 Windows 10 1809 及以上版本的 ConPTY。所有内嵌终端需要安装 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。构建时会把 `EP1Kit\TerminalAssets` 中的 HTML、CSS、终端脚本、[xterm.js](https://xtermjs.org/docs/api/terminal/classes/terminal/) 6.0.0 和 `@xterm/addon-fit` 0.11.0 编入程序集。源码包已带这些资源，不需要额外运行 npm 或启动网页服务。
 
 ## 模块
 
@@ -48,10 +49,12 @@ dotnet run --project .\EP1Kit\EP1Kit.csproj -c Release --no-build
 | MainWindow.xaml.cs、Dialogs.cs、Shop.cs、SystemPages.cs | 首页、安装、详情、运行环境和设置 |
 | ToolsPage.cs、DataPanels.cs | 专用面板、实例选择和数据表格 |
 | DockerPage.cs、DockerManager.cs、DockerDialogs.cs | 本机容器、镜像、操作对话框及终端入口 |
-| TerminalPage.cs | 容器选择、标签切换、Shell 选择、快捷键与粘贴确认 |
+| TerminalPage.cs、TerminalProfiles.cs | 统一终端页、本机开发环境选择、快捷键与粘贴确认 |
+| LocalTerminal.cs、LocalProfiles.cs | ConPTY 与本机进程通信、独立的环境变量和 npm 入口 |
+| ContainerProfiles.cs、ContainerTools.cs | 扫描容器内工具目录，选择并复核当前标签的版本 |
 | ContainerTerminal.cs | 本机 Docker Engine 的交互式 exec 会话、双向终端数据流、行列调整与独立终端 |
 | TerminalSessions.cs、TerminalAssets | WebView2 与 xterm.js 的消息收发、各标签的输入输出、连接状态和会话清理 |
-| DevTools.cs、DevPage.cs、DevDialogs.cs | Windows 开发工具检测、路径选择、独立终端和用户变量预览 |
+| DevTools.cs、DevPage.cs、DevDialogs.cs | Windows 开发工具检测、路径选择、本机终端入口和用户变量预览 |
 | ToolDownloads.cs | 版本列表、已安装版本比较、依赖预览、安装进度和终端切换入口 |
 | ToolCatalog.cs | Windows x64 发行信息、HTTPS 发布源与重定向检查、校验值读取 |
 | ToolInstaller.cs | 依赖匹配、SHA-256 或 SHA-512 校验、临时目录解压、入口检查与安装标记 |
@@ -59,9 +62,17 @@ dotnet run --project .\EP1Kit\EP1Kit.csproj -c Release --no-build
 | Preferences.cs、SettingsPage.cs、SettingsTools.cs | 独立的用户偏好数据、保存、备份与恢复 |
 | App.xaml、MainWindow.xaml、Ui.cs | 主窗口、样式与图标 |
 
-## 多标签容器终端
+## 多标签终端
 
-每个标签独立创建一个带伪终端的 Docker exec 会话。连接前通过 `DockerManager.Current` 复核容器 ID、名称和镜像 ID，只允许连接本机运行中的 Linux 容器。内嵌会话经 `docker_engine` 命名管道调用 Docker Engine API，启用 `Tty` 和双向字节流，Shell 限定为 `/bin/sh`、`/bin/bash`。调整窗口尺寸时，前端计算新行列数，后端调用该会话的 resize 接口。独立终端由 Docker CLI 另开 [docker exec -it](https://docs.docker.com/reference/cli/docker/container/exec/) 会话。
+从左侧「终端」新建标签，或通过「开发环境」和「Docker 管理」进入同一页面。切换「环境版本」后，可保留原会话并新建标签，或确认后仅重启当前标签。应用退出时终端随之关闭，标签配置不会写回全局偏好。
+
+本机标签通过 Windows ConPTY 启动 CMD、Windows PowerShell 或 PowerShell 7。每个标签保留独立的工具清单和启动目录，创建进程时单独构造 PATH、JAVA_HOME 等变量。对包含 npm CLI 的 Node.js 安装，工作区缓存中的 npm 和 npx 启动脚本按进程环境选用对应的 CLI，以避免加载另一套全局 npm。
+
+在 Windows 11 23H2 测试机上，原生 ConPTY 在关闭标签后仍会保留已退出控制台进程的句柄，宿主退出时才会释放。关页时后台继续读取输出管道，以避免高输出程序阻塞控制台关闭。
+
+每个容器标签独立创建一个带伪终端的 Docker exec 会话。连接前通过 `DockerManager.Current` 复核容器 ID、名称和镜像 ID，只允许连接本机运行中的 Linux 容器。内嵌会话经 `docker_engine` 命名管道调用 Docker Engine API，启用 `Tty` 和双向字节流，Shell 限定为 `/bin/sh`、`/bin/bash`。调整窗口尺寸时，前端计算新行列数，后端调用该会话的 resize 接口。独立终端由 Docker CLI 另开 [docker exec -it](https://docs.docker.com/reference/cli/docker/container/exec/) 会话。
+
+容器标签的版本列表仅从当前容器读取，不执行扫描到的工具。连接前再次核对已选工具目录及版本。只对该次 exec 传入 Linux 环境变量，不会把 Windows 目录挂载进容器。
 
 WPF 使用一个 WebView2 控件承载多个 xterm.js 实例。控件从嵌入资源读取页面，宿主按来源、标签 ID 和连接代次匹配消息。容器输出通过终端字节流显示，每个标签收到 xterm.js 完成写入的确认后才继续读取下一块数据。切换页面和收起到托盘会保留会话。重新连接会创建新的 Shell，退出程序后不恢复旧会话。
 
@@ -104,6 +115,7 @@ dotnet run --project .\Preview -c Release -- --dev
 dotnet run --project .\Preview -c Release -- --prefs
 dotnet run --project .\Preview -c Release -- --docker
 dotnet run --project .\Preview -c Release -- --terminal
+dotnet run --project .\Preview -c Release -- --unified
 dotnet run --project .\PanelCheck -c Release -- --docker
 dotnet run --project .\PanelCheck -c Release
 dotnet run --project .\PanelCheck -c Release -- --mixed
@@ -124,3 +136,5 @@ Check 可在目录参数后附加 mysql、redis、rabbitmq、nginx 来指定服�
 `Preview --terminal` 需要 Windows 桌面、WebView2 运行时、可用的本机 Docker Linux 引擎和已下载的 `nginx:alpine` 镜像。缺镜像时先在「Docker 管理 → 镜像」中拉取。请单独运行此测试，不要附加 `real` 参数。
 
 该测试在独立工作区启动两个临时容器，使用三个标签验证交互式输入、Ctrl+C、同一容器的独立 Shell、跨容器切换、切出页面后保留工作目录与变量、行列数变化、退出和重连。测试输出 `preview-terminal.png` 和 `preview-terminal-small.png`，完成后复核容器身份并清理测试容器。
+
+`Preview --unified` 还需要网络以及 Node.js 官方发布源可用。此测试在独立工作区下载并校验 Node.js 22 与 24 的 Windows x64 发行包，运行真实的 Node.js 和 npm 版本命令。它会在临时容器的内存目录中构造两个模拟工具目录，检查两个 Docker 标签的路径隔离。完成后保留测试工作区及预览图，容器随测试清理。

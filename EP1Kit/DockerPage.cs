@@ -14,15 +14,18 @@ public partial class MainWindow
     private void DockerPage()
     {
         bool ready = engine.Ready;
-        if (!OnTerminalPage) Actions.Put(Btn(ready ? "刷新" : "重新检测", async () => await RefreshAll(true), "refresh"));
-        if (ready && !OnTerminalPage)
+        Actions.Put(Btn(ready ? "刷新" : "重新检测", async () => await RefreshAll(true), "refresh"));
+        if (ready)
             Actions.Put(Btn("拉取镜像", PullDialog, "install").MarginOf(9), Btn("创建容器", () => CreateDialog(), "plus", "primary").MarginOf(9));
-        string current = ready || OnTerminalPage ? dockerTab : "runtime";
+        string current = ready ? dockerTab : "runtime";
         var tabs = H();
         foreach (var (key, name, icon) in new[] { ("containers","容器","box"), ("images","镜像","layers"), ("terminal","终端","terminal"), ("runtime","运行环境","engine") })
         {
             bool active = current == key;
-            var button = Btn(name, () => { dockerTab = key; dockerFilter = ""; dockerState = 0; DrawPage(); }, icon, active ? "soft" : "flat", 34);
+            var button = Btn(name, () => {
+                if (key=="terminal") { Navigate("terminal"); return; }
+                dockerTab = key; dockerFilter = ""; dockerState = 0; DrawPage();
+            }, icon, active ? "soft" : "flat", 34);
             button.Tag=key;
             if (key != "runtime")
             {
@@ -31,7 +34,7 @@ public partial class MainWindow
                 if (key == "containers") dockerCount = number;
                 else if (key == "images") imageCount = number;
                 else terminalCount = number;
-                button.IsEnabled = ready || key=="terminal" && terminalTabs.Count>0;
+                button.IsEnabled = ready || key=="terminal";
             }
             tabs.Put(button.MarginOf(0, 0, 9));
         }
@@ -39,12 +42,6 @@ public partial class MainWindow
             Txt(ready ? "本机引擎  ·  Linux " + engine.Version : engine.Message, 12, Hint));
         var top = Pair(tabs, connection).MarginOf(0, 0, 3, 15);
         UpdateDockerCounts();
-        if (OnTerminalPage)
-        {
-            Body.Content=Rows("a *",top,new Border());
-            ShowTerminalDeck();
-            return;
-        }
         if (!ready || current == "runtime")
         {
             UpdateDockerCounts();

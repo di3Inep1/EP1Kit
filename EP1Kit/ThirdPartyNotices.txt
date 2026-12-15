@@ -1,4 +1,4 @@
-EP1Kit 1.7.0 • Third-party software notices
+EP1Kit • Third-party software notices
 
 MySqlConnector 2.6.2
 Copyright 2016–2026 Bradley Grainger
