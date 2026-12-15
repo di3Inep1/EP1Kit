@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows.Threading;
 
 namespace EP1Kit;
@@ -38,7 +39,16 @@ public partial class MainWindow : Window
                 Symbol(max?"restore":"max",max?"还原":"最大化",()=>WindowState=max?WindowState.Normal:WindowState.Maximized,34),Symbol("close","关闭窗口",Close,34)})
             { b.Width = 44; b.Focusable = false; FrameCommands.Children.Add(b); }
         }
-        StateChanged += (_, _) => { if (WindowState != WindowState.Minimized) restoreState = WindowState; Outer.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0); WindowCommands(); };
+        StateChanged += (_, _) =>
+        {
+            if (WindowState != WindowState.Minimized)
+            {
+                restoreState = WindowState;
+                UpdateWindowFrame(VisualTreeHelper.GetDpi(this));
+            }
+            WindowCommands();
+        };
+        DpiChanged += (_, e) => UpdateWindowFrame(e.NewDpi);
         WindowCommands();
         SizeChanged += (_, e) =>
         {
@@ -67,6 +77,29 @@ public partial class MainWindow : Window
         Closed += (_, _) => { closed = true; DisposeTerminals(); EndToolLookup(); tray?.Dispose(); refreshTimer.Stop(); toastTimer.Stop(); };
         Navigate(Storage.StartPages.Contains(Opt.StartPage) ? Opt.StartPage : "home");
         Loaded += async (_, _) => { await RefreshAll(); SetTimer(); };
+    }
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetricsForDpi(int index, uint dpi);
+
+    private void UpdateWindowFrame(DpiScale scale)
+    {
+        if (WindowState == WindowState.Minimized) return;
+        if (WindowState == WindowState.Normal)
+        {
+            Outer.Margin = new Thickness(0);
+            Outer.BorderThickness = new Thickness(1);
+            return;
+        }
+
+        // Windows reserves the taskbar. Only inset the invisible resize frame
+        // that WindowChrome extends past the work area, in this monitor's DIPs.
+        const int SM_CXSIZEFRAME = 32, SM_CYSIZEFRAME = 33, SM_CXPADDEDBORDER = 92;
+        uint dpi = (uint)Math.Round(scale.PixelsPerInchX);
+        int padding = GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+        double x = (GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi) + padding) / scale.DpiScaleX;
+        double y = (GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi) + padding) / scale.DpiScaleY;
+        Outer.BorderThickness = new Thickness(0);
+        Outer.Margin = new Thickness(x, y, x, y);
     }
     private void SetTimer()
     {

@@ -1,4 +1,4 @@
-# EP1Kit 1.9.1 · 你的本地开发工具箱
+# EP1Kit 1.9.2 · 你的本地开发工具箱
 
 在 Windows 上管理本地服务、开发环境和 Docker 容器。把 CMD、PowerShell 和容器 Shell 放在同一个窗口，给每个标签选择独立的工具版本和启动配置。
 
@@ -138,6 +138,8 @@ Check 可在目录参数后附加 mysql、redis、rabbitmq、nginx 来指定服�
 `Preview --dev` 验证检测、版本选择和终端构造。环境变量测试使用内存对象与隔离目录中的 DPAPI 备份，不写当前用户注册表。测试机需有 JDK 或 Node.js，有多套 Node.js 时还会测试 npm 配对。 `Preview --prefs` 验证四个偏好页、设置持久化、备份恢复、服务接入和窗口行为。测试只修改临时工作区的接入列表。
 
 `Preview --docker` 读取本机容器和镜像并检查布局，需要可用的本机 Linux 容器引擎。`PanelCheck --docker` 拉取 `nginx:alpine`，在随机命名的测试容器中验证创建、回环端口、两个独立伪终端、方向键、Ctrl+C、窗口缩放、日志、启停和重启。测试结束时核对容器标识并清理该容器。
+
+`Preview --maximize` 在独立工作区打开内嵌 CMD，用当前显示器的工作区坐标检查最大化后的窗口四边、终端工具栏和状态栏。测试覆盖标题栏按钮、还原、系统最大化命令和托盘恢复。需要 Windows 桌面和 WebView2，无需创建容器。
 
 `Preview --terminal` 需要 Windows 桌面、WebView2 运行时、可用的本机 Docker Linux 引擎和已下载的 `nginx:alpine` 镜像。缺镜像时先在「Docker 管理 → 镜像」中拉取。请单独运行此测试，不要附加 `real` 参数。
 

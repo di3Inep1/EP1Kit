@@ -13,7 +13,7 @@ using EP1Kit;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
-internal static class TerminalCheck
+internal static partial class TerminalCheck
 {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private const string Label = "io.ep1kit.preview.terminal";
@@ -60,7 +60,9 @@ internal static class TerminalCheck
     {
         await window.Dispatcher.InvokeAsync(window.UpdateLayout,DispatcherPriority.ApplicationIdle);
         await Task.Delay(380);
-        var visual=(FrameworkElement)window.Content;
+        // Render inside the invisible resize frame of a maximized window.
+        var visual=window.WindowState==WindowState.Maximized ?
+            (FrameworkElement)window.FindName("Surface") : (FrameworkElement)window.Content;
         var shot = new RenderTargetBitmap((int)visual.ActualWidth,(int)visual.ActualHeight,96,96,PixelFormats.Pbgra32);
         shot.Render(visual);
         using var stream = new MemoryStream();
@@ -84,6 +86,11 @@ internal static class TerminalCheck
             !Storage.Equal(Path.GetDirectoryName(store.Root)!,Environment.CurrentDirectory) ||
             !Regex.IsMatch(Path.GetFileName(store.Root),@"^preview-[a-f0-9]{8}$"))
             throw new InvalidOperationException("Use an isolated Preview workspace.");
+        if(Environment.GetCommandLineArgs().Contains("--maximize"))
+        {
+            await CheckMaximize(w,store);
+            return;
+        }
         bool unified=Environment.GetCommandLineArgs().Contains("--unified");
         var versions=new List<DevInstall>();
         if(unified)
