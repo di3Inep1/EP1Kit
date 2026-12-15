@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.ico binary
+*.png binary
+# Keep bundled third-party material byte-for-byte.
+EP1Kit/ThirdPartyNotices.txt -text diff
+EP1Kit/TerminalAssets/xterm.js -text diff linguist-vendored
+EP1Kit/TerminalAssets/xterm.css -text diff linguist-vendored
+EP1Kit/TerminalAssets/addon-fit.js -text diff linguist-vendored

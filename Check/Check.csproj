@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\EP1Kit\LocalAdmin.cs" Link="LocalAdmin.cs" />
+    <Compile Include="..\EP1Kit\SiteAdmin.cs" Link="SiteAdmin.cs" />
+    <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <Compile Include="..\EP1Kit\Preferences.cs" Link="Preferences.cs" />
+    <Compile Include="..\EP1Kit\Workspace.cs" Link="Workspace.cs" />
+    <Compile Include="..\EP1Kit\Nginx.cs" Link="Nginx.cs" />
+    <Compile Include="..\EP1Kit\Domain.cs" Link="Domain.cs" />
+    <Compile Include="..\EP1Kit\Native.cs" Link="Native.cs" />
+    <Compile Include="..\EP1Kit\Runner.cs" Link="Runner.cs" />
+    <Compile Include="..\EP1Kit\InstallBatch.cs" Link="InstallBatch.cs" />
+  </ItemGroup>
+</Project>
+
