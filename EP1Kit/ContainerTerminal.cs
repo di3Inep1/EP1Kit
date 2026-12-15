@@ -9,7 +9,7 @@ namespace EP1Kit;
 public sealed class ContainerTerminal : ITerminalConnection
 {
     private static readonly HashSet<Task> PendingCloses = [];
-    private static readonly HttpClient Engine = new(new SocketsHttpHandler
+    internal static readonly HttpClient Engine = new(new SocketsHttpHandler
     {
         UseProxy = false, AllowAutoRedirect = false, UseCookies = false,
         ConnectCallback = async (_, ct) =>

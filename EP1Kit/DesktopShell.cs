@@ -18,6 +18,10 @@ public partial class MainWindow
             group.Items.Add(item);return item;
         }
         var file=Group("文件");
+        Add(file,"新建项目","folder",()=>{
+            if(page!="projects")Navigate("projects");
+            if(page=="projects")OpenProjectEditor(null);
+        });
         Add(file,"新建终端","terminal",()=>{
             if(!OnTerminalPage)Navigate("terminal");
             if(OnTerminalPage)ChooseTerminal();
@@ -33,7 +37,7 @@ public partial class MainWindow
             if(OnTerminalPage)TerminalFontMenu();
         });
         view.Items.Add(new Separator());
-        foreach(var key in new[]{"home","engine","dev","terminal","store","logs","settings"})
+        foreach(var key in new[]{"home","projects","engine","dev","terminal","store","logs","settings"})
         {
             int i=Array.IndexOf(pages,key);
             Add(view,titles[i],navIcons[i],()=>Navigate(key));
@@ -102,7 +106,7 @@ public partial class MainWindow
             panel.Put(button);
         }
         navTabCount=null;
-        foreach(var key in new[]{"home","store","engine","dev","terminal"})Entry(Nav,key);
+        foreach(var key in new[]{"home","store","engine","dev","projects","terminal"})Entry(Nav,key);
         Nav.Put(Rule().MarginOf(11,10,11,slim?10:0));
         if(!slim)Nav.Put(Txt("服务工具",11.5,Hint,true).MarginOf(16,14,0,7));
         foreach(var key in new[]{"nginx","mysql","rabbitmq"})Entry(Nav,key);

@@ -17,8 +17,9 @@ public class Program
         app.InitializeComponent();
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         bool production = Environment.GetCommandLineArgs().Contains("real");
-        bool terminalTest = Environment.GetCommandLineArgs().Any(s=>s is "--terminal" or "--unified" or "--maximize");
-        if (production && (terminalTest || Environment.GetCommandLineArgs().Contains("e2e"))) throw new InvalidOperationException("Use a separate test workspace.");
+        bool terminalTest = Environment.GetCommandLineArgs().Any(s=>s is "--terminal" or "--unified" or "--maximize" or "--projects");
+        bool editorTest=Environment.GetCommandLineArgs().Contains("--project-editor");
+        if (production && (terminalTest || editorTest || Environment.GetCommandLineArgs().Contains("e2e"))) throw new InvalidOperationException("Use a separate test workspace.");
         var sandbox = Path.GetFullPath("preview-" + Guid.NewGuid().ToString("N")[..8]);
         string pref = sandbox + ".path";
         var storage = production ? new Storage() : new Storage(sandbox, pref);
@@ -51,8 +52,14 @@ public class Program
                 for (int i = 0; i < 150 && ((bool)Get("scanning")! || ((DateTime)Get("lastScan")!) == default); i++) await Task.Delay(100);
                 var items = (List<Instance>)Get("services")!;
                 Console.WriteLine("Found " + items.Count + " services. Screen " + SystemParameters.WorkArea.Width + "x" + SystemParameters.WorkArea.Height);
+                if (editorTest) { await ProjectEditorCheck.Run(w,storage,Save); return; }
                 if (terminalTest)
                 {
+                    if(Environment.GetCommandLineArgs().Contains("--projects"))
+                    {
+                        await ProjectCheck.Run(w,storage);
+                        return;
+                    }
                     await TerminalCheck.Run(w,storage);
                     return;
                 }

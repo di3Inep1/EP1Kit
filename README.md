@@ -1,15 +1,16 @@
-# EP1Kit 1.9.2 · 你的本地开发工具箱
+# EP1Kit 1.10.0 · 你的本地开发工具箱
 
-在 Windows 上管理本地服务、开发环境和 Docker 容器。把 CMD、PowerShell 和容器 Shell 放在同一个窗口，给每个标签选择独立的工具版本和启动配置。
+在 Windows 上管理本地服务、开发工具和 Docker 容器。为每个项目保存工具版本、服务和终端布局，开工时按配置启动。CMD、PowerShell 和容器 Shell 可以在同一窗口中使用。
 
 **die in ep1** · [使用说明](使用说明.md) · [迭代计划](ROADMAP.md) · [第三方软件声明](EP1Kit/ThirdPartyNotices.txt)
 
 ## 现在可以做什么
 
-在顶部菜单点「文件 → 新建终端」或「工具 → 快速搭建」，从任意页面开始工作。用「视图 → 收起侧栏」为终端和表格腾出空间。底部状态栏左侧可进入 Docker 管理，右侧可打开当前工作目录。
+点「文件 → 新建项目」选择已有的本机目录，或点「文件 → 新建终端」临时打开一个标签。用「视图 → 收起侧栏」为终端和表格腾出空间。底部状态栏左侧可进入 Docker 管理，右侧可打开当前工作目录。
 
 | 入口 | 适用范围 | 主要操作 |
 | --- | --- | --- |
+| 项目管理 | 本机项目与已安装的 EP1Kit 实例 | 固定工具版本，绑定服务和 Nginx 站点，编排 1 到 6 个本机标签，检查并启动或停止项目 |
 | 服务管理 | EP1Kit 实例与已接入的 Windows 服务 | 按运行状态筛选，点击端口复制地址，右键操作单个服务，批量启停，查看最近 5 条操作 |
 | 快速搭建 | 本机 Docker Desktop 的 Linux 容器 | 并发安装 MySQL、Redis、RabbitMQ 和 Nginx，查看和切换服务版本 |
 | 专用管理页 | 由 EP1Kit 安装并验证身份的本地实例 | 管理 MySQL 数据、测试和回滚 Nginx 配置、查看 RabbitMQ 队列 |
@@ -33,7 +34,7 @@ dotnet run --project .\EP1Kit\EP1Kit.csproj -c Release --no-build
 .\build.ps1
 ```
 
-发布程序位于 `publish\EP1Kit.exe`。开发工具徽标取自 [Devicon](https://devicon.dev/)，由 `@iconify-json/devicon` 1.2.91 提供。`EP1Kit\ToolIcons` 内的 13 个 PNG 会随 WPF 资源一起编译，运行时无需连接图标服务。第三方许可随程序嵌入，原文位于 `EP1Kit\ThirdPartyNotices.txt`。
+发布程序位于 `publish\EP1Kit.exe`。服务和开发工具徽标取自 [Devicon](https://devicon.dev/)，由 `@iconify-json/devicon` 1.2.91 提供。`EP1Kit\ToolIcons` 内的 PNG 会随 WPF 资源一起编译，运行时无需连接图标服务。第三方许可随程序嵌入，原文位于 `EP1Kit\ThirdPartyNotices.txt`。
 
 内嵌本机终端使用 Windows 10 1809 及以上版本的 ConPTY。所有内嵌终端需要安装 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/zh-cn/microsoft-edge/webview2/)。构建时会把 `EP1Kit\TerminalAssets` 中的 HTML、CSS、终端脚本、[xterm.js](https://xtermjs.org/docs/api/terminal/classes/terminal/) 6.0.0 和 `@xterm/addon-fit` 0.11.0 编入程序集。源码包已带这些资源，不需要额外运行 npm 或启动网页服务。
 
@@ -50,6 +51,8 @@ dotnet run --project .\EP1Kit\EP1Kit.csproj -c Release --no-build
 | Nginx.cs、SiteAdmin.cs | 本地站点目录、配置预检、备份和回滚 |
 | LocalAdmin.cs | 本机实例验证、MySQL 数据管理、RabbitMQ HTTP API |
 | MainWindow.xaml.cs、DesktopShell.cs、HomePage.cs | 窗口与导航、顶部菜单、状态栏、服务列表与最近操作 |
+| ProjectProfile.cs、ProjectsPage.cs、ProjectEditor.cs | 项目配置存取、目录和相对路径校验、工具与服务绑定、终端标签排序 |
+| ProjectLaunch.cs、ProjectServices.cs | 启动前检查、服务就绪等待、共享实例与失败回退、终端启动和恢复 |
 | Dialogs.cs、Shop.cs、SystemPages.cs | 服务详情与批量操作、服务商店、日志筛选、运行环境与工作目录 |
 | ToolsPage.cs、DataPanels.cs | 专用面板、实例选择和数据表格 |
 | DockerPage.cs、DockerManager.cs、DockerDialogs.cs | 本机容器、镜像、操作对话框及终端入口 |
@@ -65,6 +68,15 @@ dotnet run --project .\EP1Kit\EP1Kit.csproj -c Release --no-build
 | UserEnvironment.cs | 用户环境变更计划、冲突检测、加密备份、回滚和恢复 |
 | Preferences.cs、SettingsPage.cs、SettingsTools.cs | 独立的用户偏好数据、保存、备份与恢复 |
 | App.xaml、MainWindow.xaml、Ui.cs | 主窗口、样式与图标 |
+
+## 项目管理
+
+例如，前台项目用 Node.js 22，后台项目用 Node.js 24，两者共用 Redis。分别保存两个项目的目录和版本，勾选同一个 Redis 实例，再逐个点「启动项目」。确认后，EP1Kit 等待服务就绪，按顺序打开各自的终端。停止前台项目时，后台项目的 Redis 和终端会继续运行。
+
+- 工具绑定记录安装路径和版本。若版本已变化或路径失效，启动检查会给出下载或重新选择的入口。工具版本只作用于项目终端，不会自动改写 Windows 环境变量或执行项目脚本。
+- 项目可只开本机终端，无需 Docker。绑定服务时仅接受已验证的 EP1Kit 本机实例。选中 Nginx 配置会在启动时检查文件并运行 `nginx -t`，不改写站点。
+- 已启动的服务可在项目间复用。停止项目时，只有项目启动且最后一个项目已释放的实例才会进入停止流程。停止前再次核对容器身份和启动时间，保留原本已运行或后来由外部重启的实例。
+- 项目配置保存在工作目录的 `config\projects.json`，运行记录保存在 `config\project-runs.json`，后者由当前 Windows 用户的 DPAPI 保护。退出程序会结束内嵌终端，服务继续运行。再次启动可恢复项目标签或停止项目。恢复会新建 Shell，不重放命令。
 
 ## 多标签终端
 
@@ -111,17 +123,34 @@ dotnet run --project .\Preview -c Release -- --downloads
 - `--online` 会读取全部 13 种工具的版本信息。指定工具名时，会实际下载并安装这些工具，再扫描并核对版本。可选名称为 `jdk node go php npm composer python dotnet pnpm yarn maven gradle git`。可用 `--cache=先前的测试工作区路径` 复用下载包，仍会联网获取版本与摘要。测试目录保留包和解压内容，运行前请检查剩余空间。
 - `Preview --downloads` 在隐藏的 WPF 窗口检查版本列表、取消检查、依赖计划和 PHP 运行库提示。测试会在隔离工作区下载并安装 Composer，验证保留当前选择、显式切换和更换工作目录后重新发现工具。完整流程需要可访问的发布源和本机已有的独立 Composer。
 
+### 项目管理测试
+
+```powershell
+dotnet run --project .\Preview -c Release -- --project-editor
+```
+
+`--project-editor` 使用独立工作目录、工具元数据样例、内存中的服务记录和临时站点配置，检查版本配对、站点选择、标签顺序、取消与保存。另检查无服务项目的运行记录和工作目录切换保护。此测试不会启动 Shell 或创建容器。
+
+集成测试需要 Windows 桌面、WebView2 和本机 Docker Linux 引擎。请提前拉取 `nginx:alpine`、`nginx:stable-alpine`、`redis:7.4-alpine`、`mysql:8.4` 镜像。先运行 `--unified` 联网下载并校验 Node.js 22 和 24，再把示例中的 `preview-1234abcd` 替换为这次测试生成的工作目录。`--projects` 会实际运行该目录下的 Node.js 和 npm，请使用自己生成的测试目录，勿使用编辑器测试的占位文件。
+
+```powershell
+dotnet run --project .\Preview -c Release -- --unified
+dotnet run --project .\Preview -c Release -- --projects "--cache=.\preview-1234abcd"
+```
+
+`--projects` 使用临时 Redis、MySQL 和 Nginx 实例，检查两个项目的工具版本、起始目录、共享服务、端口冲突、缺失工具、失败回退和外部重启保护。另用站点配置验证缺失文件拦截、启动后恢复标签和保留原配置。两种项目测试都不能附加 `real` 参数。
+
 ### 窗口、设置与服务
 
 ```powershell
 dotnet run --project .\Check -c Release -- .\check-run
 dotnet run --project .\Preview -c Release -- e2e
 dotnet run --project .\Preview -c Release -- --close
+dotnet run --project .\Preview -c Release -- --maximize
 dotnet run --project .\Preview -c Release -- --dev
 dotnet run --project .\Preview -c Release -- --prefs
 dotnet run --project .\Preview -c Release -- --docker
 dotnet run --project .\Preview -c Release -- --terminal
-dotnet run --project .\Preview -c Release -- --unified
 dotnet run --project .\PanelCheck -c Release -- --docker
 dotnet run --project .\PanelCheck -c Release
 dotnet run --project .\PanelCheck -c Release -- --mixed

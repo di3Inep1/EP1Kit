@@ -170,6 +170,7 @@ public sealed partial class Storage
         if (File.Exists(to)) File.Copy(to, to + "." + Guid.NewGuid().ToString("N") + ".bak", false);
         WriteAtomic(to, File.ReadAllText(from));
     }
+    partial void ValidateProjectMove(string target);
     public void ChangeRoot(string target)
     {
         lock (gate)
@@ -183,6 +184,7 @@ public sealed partial class Storage
                 if (item.InstanceDirectory is string dir && (Equal(dir, destination) || destination.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
                     throw new IOException("不能将实例的数据目录设为工作目录。");
             CheckDestination(destination, Settings.WorkspaceId);
+            ValidateProjectMove(destination);
             CreateLayout(destination);
             var config = ConfigAt(destination);
             if (File.Exists(config)) File.Copy(config, config + "." + Guid.NewGuid().ToString("N") + ".bak", false);
@@ -192,6 +194,12 @@ public sealed partial class Storage
             if (Directory.Exists(Path.Combine(Root, "tools")) && !next.ToolRoots.Contains(Root, StringComparer.OrdinalIgnoreCase))
                 next.ToolRoots.Add(Root);
             next.ToolRoots.RemoveAll(path => StringComparer.OrdinalIgnoreCase.Equals(path, destination));
+            string profiles = Path.Combine(Root, "config", "projects.json");
+            string targetProfiles = Path.Combine(destination, "config", "projects.json");
+            if (File.Exists(targetProfiles))
+                File.Copy(targetProfiles, targetProfiles + "." + Guid.NewGuid().ToString("N") + ".bak", false);
+            if (File.Exists(profiles) || File.Exists(targetProfiles))
+                WriteAtomic(targetProfiles, File.Exists(profiles) ? File.ReadAllText(profiles) : "[]");
             WriteAtomic(config, JsonSerializer.Serialize(next, JsonOptions));
             if (Read(config).WorkspaceId != Settings.WorkspaceId) throw new IOException("新配置校验失败，继续使用原目录。");
             if (pointer != null) WriteAtomic(pointer, destination);

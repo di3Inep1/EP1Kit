@@ -171,6 +171,17 @@ public partial class MainWindow
         path.Tip(t.Row==null ? "起始目录  "+t.Directory : "容器镜像  "+t.Row.Image);
         var badge=Box(Txt(t.Row==null?"本机":"Docker",11,ConsoleGreen,true),"#1B4147",3,"");
         badge.Padding=new Thickness(6,1,6,1);badge.VerticalAlignment=VerticalAlignment.Center;
+        if(t.ProjectId is string id && t.ProjectName is string projectName)
+        {
+            var link=DarkButton("folder","返回项目  "+projectName,()=>{
+                selectedProject=id;projectFilter="";Navigate("projects");
+            });
+            link.Tag="project-back";link.Height=22;link.Width=double.NaN;
+            var name=Txt(projectName,11.5,ConsoleGreen,true);
+            name.MaxWidth=112;
+            link.Content=H(Glyph("folder",13,ConsoleGreen),name.MarginOf(5));
+            badge.Child=link;
+        }
         var copy=DarkButton("copy","使用相同的启动设置新建标签，不会重放命令",()=>Duplicate(t),"复制标签");
         var info=H(Glyph(t.Row==null?"folder":"layers",14,ConsoleMuted),path.MarginOf(6),copy.MarginOf(14));
         environmentStrip!.Child=Cols("a * a",badge,version.MarginOf(4,0,10),info).MarginOf(12,0,7);

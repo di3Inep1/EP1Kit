@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>EP1Kit</AssemblyName>
     <RootNamespace>EP1Kit</RootNamespace>
-    <Version>1.9.2</Version>
+    <Version>1.10.0</Version>
     <IncludeAllContentForSelfExtract Condition="'$(PublishSingleFile)' == 'true'">true</IncludeAllContentForSelfExtract>
     <ApplicationIcon>EP1Kit.ico</ApplicationIcon>
     <Product>EP1Kit</Product>

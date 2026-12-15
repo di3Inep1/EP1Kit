@@ -15,9 +15,9 @@ public partial class MainWindow : Window
     private bool Modal => Shade.Visibility == Visibility.Visible || ChoosingClose;
     private DateTime lastScan;
     private string page = "home", filter = "", query = "", shopCategory = "";
-    private readonly string[] titles = ["服务管理", "服务商店", "操作日志", "Nginx 配置", "MySQL 数据库", "RabbitMQ 面板", "Docker 管理", "开发环境", "终端", "偏好设置"];
-    private readonly string[] pages = ["home", "store", "logs", "nginx", "mysql", "rabbitmq", "engine", "dev", "terminal", "settings"];
-    private readonly string[] navIcons = ["services", "shop", "log", "web", "database", "queue", "engine", "layers", "terminal", "settings"];
+    private readonly string[] titles = ["服务管理", "服务商店", "操作日志", "Nginx 配置", "MySQL 数据库", "RabbitMQ 面板", "Docker 管理", "开发环境", "终端", "偏好设置", "项目管理"];
+    private readonly string[] pages = ["home", "store", "logs", "nginx", "mysql", "rabbitmq", "engine", "dev", "terminal", "settings", "projects"];
+    private readonly string[] navIcons = ["services", "shop", "log", "web", "database", "queue", "engine", "layers", "terminal", "settings", "folder"];
     private ContentControl? homeTable, homeHistory;
     private StackPanel? homeTabs;
     private Button? scanButton;
@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     private bool compact;
     public MainWindow(Storage data)
     {
-        store = data; InitializeComponent();
+        store = data; projectServices = new ProjectServices(store); InitializeComponent();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 20); Height = Math.Min(Height, SystemParameters.WorkArea.Height - 20);
         if (SystemParameters.WorkArea.Height < MinHeight + 15) MinHeight = Math.Max(520, SystemParameters.WorkArea.Height - 15);
         ReleaseNumber.Text="v"+typeof(App).Assembly.GetName().Version!.ToString(3);
@@ -134,6 +134,7 @@ public partial class MainWindow : Window
             case "nginx": case "mysql": case "rabbitmq": ToolPage(); break;
             case "engine": DockerPage(); break;
             case "dev": DevPage(); break;
+            case "projects": ProjectsPage(); break;
             case "terminal": Body.Content=null; ShowTerminalDeck(); break;
             case "settings": SettingsPage(); break;
         }
@@ -151,7 +152,7 @@ public partial class MainWindow : Window
         }
         var scanTime = page == "dev" ? devScanned : lastScan;
         var left = H(Glyph("clock", 13, Hint).MarginOf(0, 0, 6), Txt(scanTime == default ? "正在扫描本机…" : $"上次刷新  {scanTime:HH:mm:ss}", 11.5, Hint));
-        var right = Txt(page == "settings" ? "偏好设置修改后自动保存" : page == "dev" ? "仅检测 Windows 本机工具  ·  F5 重新扫描" : IsToolPage ? "仅限 EP1Kit 本机实例  ·  F5 刷新" : page == "logs" ? "最近 300 条操作" : Opt.Refresh == 0 ? "自动刷新已关闭" : $"每 {Opt.Refresh} 秒自动刷新", 11.5, Hint);
+        var right = Txt(page == "settings" ? "偏好设置修改后自动保存" : page == "projects" ? "本机项目  ·  F5 刷新实例状态" : page == "dev" ? "仅检测 Windows 本机工具  ·  F5 重新扫描" : IsToolPage ? "仅限 EP1Kit 本机实例  ·  F5 刷新" : page == "logs" ? "最近 300 条操作" : Opt.Refresh == 0 ? "自动刷新已关闭" : $"每 {Opt.Refresh} 秒自动刷新", 11.5, Hint);
         Footer.Put(Pair(left, right));
     }
     public async Task RefreshAll(bool manual = false)
@@ -189,6 +190,7 @@ public partial class MainWindow : Window
             lastScan = DateTime.Now;
             DrawSide(); DrawFooter();
             if (page == "home") UpdateHome();
+            else if (page == "projects" && !Modal) ProjectsPage();
             else if (page == "settings" && !Modal && settingsTab == "services") DrawPage();
             else if (page == "engine" && !Modal)
             {

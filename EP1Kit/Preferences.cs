@@ -5,7 +5,7 @@ public record PreferenceBackup(string WorkspaceId, DateTimeOffset When, string R
 public sealed partial class Storage
 {
     public string PreferencesDirectory => Path.Combine(Root, "backups", "preferences");
-    public static readonly string[] StartPages = ["home", "engine", "dev", "store", "logs", "terminal"];
+    public static readonly string[] StartPages = ["home", "engine", "dev", "store", "logs", "terminal", "projects"];
     public static readonly string[] CloseModes = ["ask", "minimize", "exit"];
     public static readonly string[] ShellKinds = ["cmd", "powershell", "pwsh"];
     private static void ValidatePrefs(Preferences values)

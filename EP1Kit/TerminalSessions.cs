@@ -20,6 +20,8 @@ public partial class MainWindow
         public bool Renamed { get; set; }
         public ContainerRow? Row { get; } = row;
         public string Directory { get; set; } = "";
+        public string? ProjectId { get; init; }
+        public string? ProjectName { get; init; }
         public DevInstall[] Tools { get; set; } = [];
         public string PrimaryTool { get; set; } = "node";
         public ContainerEnvironment? ContainerEnv { get; set; }
