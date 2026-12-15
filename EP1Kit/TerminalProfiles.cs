@@ -6,7 +6,7 @@ public partial class MainWindow
     private static string LocalShellName(string key) => key switch
     { "cmd"=>"CMD","powershell"=>"PowerShell","pwsh"=>"PowerShell 7",_=>key };
     private static string[] AvailableShells() => Storage.ShellKinds.Where(k=>File.Exists(DevTools.ShellBinary(k))).ToArray();
-    private static string ToolSummary(TerminalTab t)
+    private static List<(DevKind Kind,string Display)> TabVersions(TerminalTab t)
     {
         var versions=t.Row==null
             ? t.Tools.Select(x=>(x.Kind,x.Display))
@@ -17,8 +17,7 @@ public partial class MainWindow
             items=items.OrderByDescending(x=>x.Kind.Key==t.PrimaryTool)
                 .ThenByDescending(x=>x.Kind.Key=="node").ThenByDescending(x=>x.Kind.Key=="npm").ToList();
         }
-        string result=string.Join("   ·   ",items.Select(x=>x.Kind.Title+" "+x.Display));
-        return result.Length>0 ? result : t.Row==null ? "Windows 默认环境" : "容器默认环境";
+        return items;
     }
     private void SetTabTitle(TerminalTab tab)
     {
@@ -103,47 +102,107 @@ public partial class MainWindow
         Add("关闭标签",()=>CloseTerminal(t));
         menu.IsOpen=true;
     }
-    private void EditEnvironment(TerminalTab t)
+    private void EditEnvironment(TerminalTab t,string? tool=null)
     {
-        if(t.Row==null) LocalEditor(t);
-        else ContainerEditor(t);
+        if(t.Row==null) LocalEditor(t,tool);
+        else ContainerEditor(t,tool);
+    }
+    // Lay out complete labels within the space left by the directory and tab command.
+    private FrameworkElement VersionStrip(TerminalTab t)
+    {
+        var items=TabVersions(t);
+        var holder=H();
+        var host=new Grid{ClipToBounds=true}.Put(holder);
+        if(items.Count==0)
+        {
+            var defaults=Btn("",()=>EditEnvironment(t),"","flat",24);
+            defaults.Width=double.NaN;defaults.Padding=new Thickness(6,0,6,0);
+            defaults.Content=Txt(t.Row==null?"Windows 默认环境":"容器默认环境",11.5,ConsoleMuted);
+            holder.Put(defaults.Tip("打开环境版本"));
+            return host;
+        }
+        var buttons=new List<Button>();
+        foreach(var item in items.Take(3))
+        {
+            var kind=item.Kind;
+            string label=kind.Key=="jdk"?"JDK":kind.Title;
+            var button=Btn("",()=>EditEnvironment(t,kind.Key),"","flat",24);
+            button.Tag="env-badge";
+            button.Width=double.NaN;button.BorderThickness=new Thickness(0);
+            button.Padding=new Thickness(7,0,7,0);
+            button.Content=H(Txt(label,11.5,"#B4C7D6"),Mono(item.Display,12,"#E2EDF5").MarginOf(6));
+            buttons.Add(button.Tip(kind.Title+" "+item.Display+"\n点击选择版本"));
+            holder.Put(button);
+        }
+        var more=Btn("",()=>EditEnvironment(t),"","flat",21);
+        more.Tag="env-more";more.Width=36;more.MarginOf(5);
+        more.Background=B("#274058");more.BorderThickness=new Thickness(0);
+        var number=Txt("",11.5,"#D3E6F6",true);more.Content=number;
+        holder.Put(more);
+        void Fit()
+        {
+            int limit=TerminalDeck.ActualWidth<860?2:3;
+            double free=host.ActualWidth-3;
+            int shown=0;
+            foreach(var button in buttons)
+            {
+                button.Visibility=Visibility.Visible;
+                button.Measure(new Size(double.PositiveInfinity,24));
+                double width=button.DesiredSize.Width;
+                if(shown>=limit || width+(shown+1<items.Count?42:0)>free)break;
+                shown++;free-=width;
+            }
+            for(int i=0;i<buttons.Count;i++)buttons[i].Visibility=i<shown?Visibility.Visible:Visibility.Collapsed;
+            more.Visibility=shown<items.Count?Visibility.Visible:Visibility.Collapsed;
+            number.Text="+"+(items.Count-shown);
+            more.Tip(string.Join("\n",items.Skip(shown).Select(i=>i.Kind.Title+"  "+i.Display))+"\n点击查看全部版本");
+        }
+        host.SizeChanged+=(_,_)=>Fit();
+        host.Loaded+=(_,_)=>Fit();
+        return host;
     }
     private void DrawEnvironmentStrip(TerminalTab t)
     {
-        string details=ToolSummary(t);
-        var version=Txt(details,12,"#C9DEEE").Tip(details+"\n点击选择本标签的环境版本");
-        version.Cursor=Cursors.Hand;
-        version.MouseLeftButtonUp+=(_,_)=>EditEnvironment(t);
+        var version=VersionStrip(t);
         string location=t.Row?.Image??t.Directory;
         if(location.Length>29) location=t.Row==null ? "…\\"+Path.GetFileName(Path.TrimEndingDirectorySeparator(location)) : "…"+location[^27..];
-        var path=Txt(location,12,ConsoleMuted);
-        path.MaxWidth=213;
+        var path=Txt(location,11.5,ConsoleMuted);
+        path.MaxWidth=190;
         path.Tip(t.Row==null ? "起始目录  "+t.Directory : "容器镜像  "+t.Row.Image);
-        var badge=Box(Txt(t.Row==null?"本机":"Docker",11.5,ConsoleGreen,true),"#1B4147",5,"");
-        badge.Padding=new Thickness(8,2,8,2);badge.VerticalAlignment=VerticalAlignment.Center;
+        var badge=Box(Txt(t.Row==null?"本机":"Docker",11,ConsoleGreen,true),"#1B4147",3,"");
+        badge.Padding=new Thickness(6,1,6,1);badge.VerticalAlignment=VerticalAlignment.Center;
         var copy=DarkButton("copy","使用相同的启动设置新建标签，不会重放命令",()=>Duplicate(t),"复制标签");
         var info=H(Glyph(t.Row==null?"folder":"layers",14,ConsoleMuted),path.MarginOf(6),copy.MarginOf(14));
-        environmentStrip!.Child=Cols("a * a",badge,version.MarginOf(11,0,16),info).MarginOf(15,0,10);
+        environmentStrip!.Child=Cols("a * a",badge,version.MarginOf(4,0,10),info).MarginOf(12,0,7);
     }
     private FrameworkElement TerminalWelcome()
     {
-        var group=H();
-        void Card(string name,string detail,string icon,Action action)
+        var group=V(Pair(Txt("启动终端",16,Ink,true),Mono("Ctrl+Shift+T",12,Hint)).MarginOf(8,0,10,11),Rule());
+        group.Width=422;
+        group.VerticalAlignment=VerticalAlignment.Center;
+        group.HorizontalAlignment=HorizontalAlignment.Center;
+        void Launcher(string name,string detail,FrameworkElement icon,Action action)
         {
-            var button=Btn("",action,"","normal",104);
-            button.Width=149;
-            var content=V(Glyph(icon,22,Green),Txt(name,13.5,Ink,true).MarginOf(0,8),Txt(detail,11.5,Hint).MarginOf(0,4));
-            foreach(FrameworkElement e in content.Children) e.HorizontalAlignment=HorizontalAlignment.Center;
-            button.Content=content;button.Tip("打开 "+name);
-            group.Put(button.MarginOf(5,0,5));
+            var button=Btn("",action,"","flat",46);
+            button.Width=double.NaN;
+            button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            button.Padding=new Thickness(9,0,8,0);
+            button.Content=Cols("38 128 * 18",icon.Left(),Txt(name,13,Ink,true),Txt(detail,12,Hint),Glyph("right",14,Hint));
+            group.Put(button.Tip("打开 "+name),Rule());
         }
         foreach(string key in AvailableShells())
-            Card(LocalShellName(key),key=="cmd"?"命令提示符":key=="pwsh"?"PowerShell Core":"Windows 自带","terminal",()=>QuickLocal(key));
-        Card("Docker","选择运行中的容器","box",ChooseTerminal);
-        var center=V(Txt("选择一个终端",20,Ink,true),Txt("每个标签独立使用一套开发环境，切换页面或收起到托盘后保持运行。",13,Hint).MarginOf(0,10,0,26),
-            group,Btn("自选版本和起始目录",()=>LocalEditor(null),"swap","soft").MarginOf(0,24)).Centered();
-        foreach(FrameworkElement e in center.Children) e.HorizontalAlignment=HorizontalAlignment.Center;
-        return Box(center,White,12);
+        {
+            FrameworkElement icon=key switch {
+                "cmd"=>Box(Glyph("terminal",16,White),ConsoleRail,3,"",4).Centered(),
+                "pwsh"=>Box(Mono(">_",13,White,true),"#253D56",4,"",5).Centered(),
+                _=>ProductIcon("powershell",24)
+            };
+            Launcher(LocalShellName(key),key=="cmd"?"命令提示符":key=="pwsh"?"PowerShell Core":"Windows 自带",icon,()=>QuickLocal(key));
+        }
+        Launcher("Docker","选择运行中的容器",ProductIcon("docker",24),ChooseTerminal);
+        var configure=Btn("自选版本和起始目录",()=>LocalEditor(null),"swap","link").Left();
+        group.Put(configure.MarginOf(1,8),Txt("每个标签可单独选择环境。切换页面或收起到托盘后，会话继续运行。",11.5,Hint,false,true).MarginOf(8,4));
+        return group;
     }
     private void ApplyToTab(TerminalTab t,Action change)
     {
@@ -155,36 +214,53 @@ public partial class MainWindow
         if(!t.Live) Restart();
         else Ask("重启当前标签",$"将结束「{t.Title}」的当前会话并使用新环境启动。运行中的任务可能中断，其他标签保持不变。","确认重启",Restart);
     }
-    private static Grid VersionRow(DevKind kind,ComboBox versions,string path)
+    private static Grid VersionRow(DevKind kind,ComboBox versions,string path,string? highlight)
     {
-        var dir=Txt(path,11.5,Hint).Tip(path);
-        versions.Height=34;versions.Tag="env-"+kind.Key;
-        return Cols("46 105 192 *",DevMark(kind),Txt(kind.Title,13,Ink,true),versions,dir.MarginOf(13,0,4)).MarginOf(4,6,0,6);
+        string display=path;
+        if(path.Length>39)
+        {
+            int slash=path.IndexOfAny(['/','\\'],path.Length-32);
+            if(slash>3)display=path[..(path.StartsWith('/')?1:3)]+"…"+path[slash..];
+        }
+        var dir=Txt(display,11.5,Hint).Tip(path);
+        versions.Height=versions.MinHeight=28;versions.FontSize=12;versions.Tag="env-"+kind.Key;
+        var row=Cols("34 87 151 *",DevMark(kind,23),Txt(kind.Title,12,Ink,true),versions,dir.MarginOf(12,0,4)).MarginOf(4,3,0,3);
+        if(kind.Key==highlight)
+        {
+            row.Background=B("#EFF8F6");
+            row.Loaded+=(_,_)=>row.BringIntoView();
+        }
+        return row;
     }
     private static ComboBoxItem VersionOption(string label,string path,object? tag) =>
         new ComboBoxItem { Content=label,ToolTip=path,Tag=tag };
-    private async void LocalEditor(TerminalTab? t)
+    private async void LocalEditor(TerminalTab? t,string? highlight=null)
     {
         string[] shells=AvailableShells();
         string selected=t?.Shell??Opt.ShellKind;
         if(!shells.Contains(selected)) selected=shells.FirstOrDefault()??"cmd";
-        var shellPicker=Selector(shells,shells.Select(LocalShellName).ToArray(),selected,s=>selected=s,157);
+        var shellPicker=Selector(shells,shells.Select(LocalShellName).ToArray(),selected,s=>selected=s,137);
+        shellPicker.Height=30;shellPicker.FontSize=12;shellPicker.Left();
         var directory=Input(t?.Directory??DefaultDirectory,1024);directory.Tag="start-directory";
-        directory.Loaded+=(_,_)=>directory.ScrollToEnd();
+        directory.Height=30;directory.FontSize=12;
+        directory.Loaded+=(_,_)=>{directory.CaretIndex=directory.Text.Length;directory.ScrollToHorizontalOffset(double.MaxValue);};
+        directory.ToolTipOpening+=(_,_)=>directory.ToolTip=directory.Text;
+        directory.ToolTip=directory.Text;
         void Browse()
         {
             var pick=new Microsoft.Win32.OpenFolderDialog {Title="选择终端起始目录",InitialDirectory=Directory.Exists(directory.Text)?directory.Text:store.Root};
             if(pick.ShowDialog(this)==true) directory.Text=pick.FolderName;
         }
-        var grid=Cols("170 * 43",Field("本机终端",shellPicker),Field("起始目录",directory),Btn("",Browse,"folder").MarginOf(7,23));
+        var grid=Cols("147 * 36",Field("本机终端",shellPicker),Field("起始目录",directory),Btn("",Browse,"folder").MarginOf(6,23).Tip("选择起始目录"));
         var rows=V(Loading("正在扫描已安装的版本…"));
-        var viewer=Scroll(rows); viewer.Height=Math.Clamp(ActualHeight-425,145,354);
-        var hint=Txt("当前标签的选择不会写入 Windows 或「开发环境」的默认设置。",12,Hint,false,true);
+        var viewer=Scroll(rows); viewer.MaxHeight=Math.Clamp(ActualHeight-365,130,314);
+        var hint=Txt("仅作用于当前标签，不更改 Windows 和开发环境的默认版本。",11.5,Hint,false,true);
         List<DevInstall> all=[];
         Dictionary<string,string> choices=[];
         var primary=t?.PrimaryTool??"node";
         var system=Check("仅使用系统环境",t!=null && t.Tools.Length==0);
         system.Tag="system-env";
+        system.FontSize=12;
         void Draw()
         {
             rows.Children.Clear();
@@ -215,8 +291,9 @@ public partial class MainWindow
                     Draw();
                 };
                 if(rows.Children.Count>0)rows.Put(Rule());
-                rows.Put(VersionRow(current.Kind,combo,current.Bin));
+                rows.Put(VersionRow(current.Kind,combo,current.Bin,highlight));
             }
+            highlight=null;
         }
         void Apply(bool newTab)
         {
@@ -238,8 +315,8 @@ public partial class MainWindow
         system.Click+=(_,_)=>Draw();
         open.IsEnabled=apply.IsEnabled=reset.IsEnabled=system.IsEnabled=false;
         var title=t==null?"新建本机终端":"环境版本  ·  "+t.Title;
-        Pop(title,V(grid,Pair(system,reset).MarginOf(1,13,0,7),Box(viewer,White,8,Line,7),hint.MarginOf(0,12)),
-            t==null?[Btn("取消",Dismiss),open]:[Btn("取消",Dismiss),open,apply],700);
+        Pop(title,V(grid,Pair(system,reset).MarginOf(1,6,0,4),Box(viewer,White,4,Line,4),hint.MarginOf(0,8)),
+            t==null?[Btn("取消",Dismiss),open]:[Btn("取消",Dismiss),open,apply],636,dense:true);
         var owner=Dialog.Child;
         try
         {

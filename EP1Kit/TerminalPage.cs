@@ -13,9 +13,9 @@ public partial class MainWindow
 
     private void ShowTerminalDeck()
     {
-        externalTerminal=Btn("独立终端",OpenExternalTerminal,"open");
-        versionButton=Btn("环境版本",()=>{ if(activeTerminal!=null) EditEnvironment(activeTerminal); },"swap","soft");
-        Actions.Put(externalTerminal,versionButton.MarginOf(9),Btn("新建终端",ChooseTerminal,"plus","primary").MarginOf(9).Tip("新建终端  Ctrl+Shift+T"));
+        externalTerminal=Btn("独立终端",OpenExternalTerminal,"open","normal",32);
+        versionButton=Btn("环境版本",()=>{ if(activeTerminal!=null) EditEnvironment(activeTerminal); },"swap","soft",32);
+        Actions.Put(externalTerminal,versionButton.MarginOf(8),Btn("新建终端",ChooseTerminal,"plus","primary",32).MarginOf(8).Tip("新建终端  Ctrl+Shift+T"));
         if(terminalViewport==null)
         {
             terminalScroll=new ScrollViewer
@@ -31,24 +31,25 @@ public partial class MainWindow
             var more=DarkButton("down","全部标签",TerminalMenu);
             var plus=DarkButton("plus","新建终端  Ctrl+Shift+T",ChooseTerminal);
             terminalRail=Box(Pair(terminalScroll,H(plus,more.MarginOf(4)).MarginOf(10,0,10)),ConsoleRail,0,"");
-            terminalRail.CornerRadius=new CornerRadius(11,11,0,0);
             terminalCover=Box(new Border(),ConsoleBg,0,"");
             terminalViewport=new Grid { Background=B(ConsoleBg),ClipToBounds=true };
             terminalViewport.Put(terminalCover);
             terminalBar=Box(new Border(),"#182C42",0,"");
-            terminalBar.CornerRadius=new CornerRadius(0,0,11,11);
             terminalBar.BorderThickness=new Thickness(0,1,0,0);terminalBar.BorderBrush=B("#263E56");
             environmentStrip=Box(new Border(),"#14283D",0,"");
-            TerminalDeck.Put(Rows("46 39 * 43",terminalRail,environmentStrip,Box(terminalViewport,ConsoleBg,0,"",14),terminalBar));
+            var surface=Box(terminalViewport,ConsoleBg,0,"");
+            surface.Padding=new Thickness(12,8,8,6);
+            TerminalDeck.Put(Rows("38 32 * 35",terminalRail,environmentStrip,surface,terminalBar));
         }
         RedrawTerminalDeck();
+        foreach(var tab in terminalTabs) TerminalPost(tab,"font");
         if(activeTerminal!=null) FocusTerminal();
     }
     private static Button DarkButton(string icon,string tip,Action action,string? label=null)
     {
-        var b=Btn("",action,"","flat",29).Tip(tip);
-        b.Content=label==null ? Glyph(icon,15,"#B7CBE0") : H(Glyph(icon,14,ConsoleMuted),Txt(label,12,"#C0D2E5").MarginOf(6));
-        if(label!=null) { b.Width=double.NaN; b.Padding=new Thickness(9,0,9,0); }
+        var b=Btn("",action,"","flat",26).Tip(tip);
+        b.Content=label==null ? Glyph(icon,14,"#B7CBE0") : H(Glyph(icon,13,ConsoleMuted),Txt(label,11.5,"#C0D2E5").MarginOf(5));
+        if(label!=null) { b.Width=double.NaN; b.Padding=new Thickness(7,0,7,0); }
         b.MouseEnter+=(_,_)=>b.Background=B("#2D4963");
         b.MouseLeave+=(_,_)=>b.Background=Brushes.Transparent;
         return b;
@@ -58,6 +59,7 @@ public partial class MainWindow
     private void RedrawTerminalDeck()
     {
         if(closed) return;
+        ShowTabCount();
         if(page=="engine") UpdateDockerCounts();
         if(!OnTerminalPage || terminalScroll==null || terminalCover==null || terminalRail==null || terminalBar==null) return;
         var active=activeTerminal;
@@ -69,6 +71,7 @@ public partial class MainWindow
         DrawFooter();
         if(active==null)
         {
+            terminalFontAnchor=null;
             TerminalDeck.Put(TerminalWelcome());
             return;
         }
@@ -77,17 +80,16 @@ public partial class MainWindow
         foreach(var t in terminalTabs)
         {
             bool selected=t==active;
-            var name=Txt(t.Title,13,selected ? White : "#B2C6DC",selected);
+            var name=Txt(t.Title,12,selected ? White : "#B2C6DC",selected);
             name.MaxWidth=165;
-            var focus=Btn("",()=>ActivateTerminal(t),"","flat",36).Tip(t.Source+"  ·  "+t.Shell+"  ·  "+t.State+"\n"+(t.Row?.Image??t.Directory)+"\n右键管理标签");
+            var focus=Btn("",()=>ActivateTerminal(t),"","flat",32).Tip(t.Source+"  ·  "+t.Shell+"  ·  "+t.State+"\n"+(t.Row?.Image??t.Directory)+"\n右键管理标签");
             focus.Width=double.NaN; focus.Tag=t;
-            focus.Content=H(Glyph(t.Row==null?"terminal":"box",15,t.State!="已连接"?StateColor(t):selected?ConsoleGreen:ConsoleMuted).MarginOf(13,0,7),name.MarginOf(0,0,8));
+            focus.Content=H(Glyph(t.Row==null?"terminal":"box",14,t.State!="已连接"?StateColor(t):selected?ConsoleGreen:ConsoleMuted).MarginOf(11,0,6),name.MarginOf(0,0,5));
             var close=DarkButton("close","关闭 "+t.Title+"  Ctrl+Shift+W",()=>CloseTerminal(t));
             var tab=Box(H(focus,close.MarginOf(0,0,6)),selected ? ConsoleBg : ConsoleRail,0,"");
             tab.BorderThickness=new Thickness(0,2,0,0);
             tab.BorderBrush=selected ? B(ConsoleGreen) : Brushes.Transparent;
-            if(t==terminalTabs[0]) tab.CornerRadius=new CornerRadius(10,0,0,0);
-            tab.Height=46;
+            tab.Height=38;
             tab.MouseDown+=(_,e)=>{ if(e.ChangedButton==MouseButton.Middle) {e.Handled=true;CloseTerminal(t);} };
             tab.MouseRightButtonUp+=(_,e)=>{e.Handled=true; TabMenu(t);};
             tabs.Put(tab);
@@ -100,11 +102,15 @@ public partial class MainWindow
         shell.Width=double.NaN;
         shell.Content=H(Mono(active.Row==null?active.Source:active.Shell,13,"#E0EAF6").MarginOf(7,0,4),Glyph("down",12,ConsoleMuted).MarginOf(0,0,6));
         var left=H(Dot(StateColor(active),7),Txt(active.State,12,StateColor(active)).MarginOf(7,0,11),shell,terminalSize.MarginOf(10));
-        var right=H(DarkButton("copy","复制选中内容  Ctrl+Shift+C",()=>TerminalPost(active,"copy")),
+        var font=DarkButton("down","终端字号  Ctrl + / − 调整，Ctrl+0 恢复默认",TerminalFontMenu);
+        terminalFontAnchor=font;
+        font.Tag="terminal-font"; font.Width=double.NaN;
+        font.Content=H(Txt("Aa",12,"#C0D2E5",true).MarginOf(6),Mono(Opt.TerminalFontSize.ToString(),12,ConsoleMuted).MarginOf(5,0,5),Glyph("down",11,ConsoleMuted).MarginOf(0,0,5));
+        var right=H(font.MarginOf(0,0,7),DarkButton("copy","复制选中内容  Ctrl+Shift+C",()=>TerminalPost(active,"copy")),
             DarkButton("paste","粘贴  Ctrl+Shift+V",()=>PasteTerminal(active)).MarginOf(3),
             DarkButton("clear","清除滚动历史",()=>{ TerminalPost(active,"clear"); FocusTerminal(); },"清屏").MarginOf(6),
             DarkButton("refresh","启动新会话",()=>ReconnectTerminal(active),"重新连接").MarginOf(3));
-        terminalBar.Child=Pair(left,right).MarginOf(16,0,10);
+        terminalBar.Child=Pair(left,right).MarginOf(13,0,7);
         terminalCover.Visibility=Visibility.Collapsed;
         if(webFailure!=null)
         {
@@ -124,6 +130,32 @@ public partial class MainWindow
     private void ShowTerminalSize(TerminalTab t)
     {
         if(terminalSize!=null) terminalSize.Text=$"{t.Cols} × {t.Rows}";
+    }
+    private void TerminalFontMenu()
+    {
+        var menu=new ContextMenu {Placement=terminalFontAnchor==null?PlacementMode.MousePoint:PlacementMode.Top,PlacementTarget=terminalFontAnchor};
+        for(int n=Preferences.SmallestTerminalFont;n<=Preferences.LargestTerminalFont;n++)
+        {
+            int size=n;
+            var entry=new MenuItem{Header=size+" px"+(size==Preferences.DefaultTerminalFont?"  ·  默认":""),IsChecked=size==Opt.TerminalFontSize};
+            entry.Click+=(_,_)=>SetTerminalFont(size);
+            menu.Items.Add(entry);
+        }
+        menu.IsOpen=true;
+    }
+    private Button? terminalFontAnchor;
+    private void SetTerminalFont(int size)
+    {
+        if(!TerminalInputAllowed) return;
+        size=Math.Clamp(size,Preferences.SmallestTerminalFont,Preferences.LargestTerminalFont);
+        if(size!=Opt.TerminalFontSize)
+        {
+            try { store.EditPreferences(p=>p.TerminalFontSize=size); }
+            catch(Exception e) {Toast("未能保存终端字号。"+App.ErrorMessage(e),true);return;}
+            foreach(var tab in terminalTabs) TerminalPost(tab,"font");
+            RedrawTerminalDeck();
+        }
+        FocusTerminal();
     }
     private void TerminalDialog(ContainerRow row) => NewTerminal(row,"/bin/sh");
     private void NewTerminal(ContainerRow row,string shell)
@@ -158,6 +190,15 @@ public partial class MainWindow
     {
         var modifiers=Keyboard.Modifiers;
         if(modifiers==ModifierKeys.Control && e.Key==Key.Tab) { CycleTerminal(1);return true; }
+        if(activeTerminal!=null && (modifiers==ModifierKeys.Control || modifiers==(ModifierKeys.Control|ModifierKeys.Shift)))
+        {
+            switch(e.Key)
+            {
+                case Key.OemPlus: case Key.Add: SetTerminalFont(Opt.TerminalFontSize+1); return true;
+                case Key.OemMinus: case Key.Subtract: SetTerminalFont(Opt.TerminalFontSize-1); return true;
+                case Key.D0: case Key.NumPad0: SetTerminalFont(Preferences.DefaultTerminalFont); return true;
+            }
+        }
         if(modifiers!=(ModifierKeys.Control|ModifierKeys.Shift)) return false;
         switch(e.Key)
         {
@@ -277,7 +318,7 @@ public partial class MainWindow
     private async void ChooseTerminal()
     {
         if(!TerminalInputAllowed) return;
-        var shells=new ComboBox { ItemsSource=new[]{"/bin/sh","/bin/bash"},SelectedIndex=0,Height=34,Width=148 };
+        var shells=new ComboBox { ItemsSource=new[]{"/bin/sh","/bin/bash"},SelectedIndex=0,Height=30,Width=130 };
         var list=V(Loading("正在读取本机容器…"));
         var viewer=Scroll(list);
         var search="";
@@ -289,10 +330,10 @@ public partial class MainWindow
             if(visible.Count==0) list.Put(Txt("没有匹配的运行中容器。",13,Hint).MarginOf(14,28,14,28));
             void Add(ContainerRow row,StackPanel parent)
             {
-                var btn=Btn("",()=>NewTerminal(row,(string)shells.SelectedItem),"","flat",58);
+                var btn=Btn("",()=>NewTerminal(row,(string)shells.SelectedItem),"","flat",45);
                 btn.Width=double.NaN;btn.HorizontalContentAlignment=HorizontalAlignment.Stretch;btn.Padding=new Thickness(12,0,12,0);
                 btn.Content=Cols("32 * 76 20",Glyph("box",17,Green).Left(),
-                    V(Txt(row.Name,13.5,Ink,true),Txt(row.Image,11.5,Hint).MarginOf(0,3)).Centered().MarginOf(0,0,12),
+                    V(Txt(row.Name,12.5,Ink,true),Txt(row.Image,11.5,Hint)).Centered().MarginOf(0,0,12),
                     Txt(row.Source,12,Hint),Glyph("plus",15,Green));
                 btn.Tag=row; btn.Tip("连接 "+row.Name); parent.Put(btn);
             }
@@ -306,16 +347,16 @@ public partial class MainWindow
                     IsExpanded=search.Length>0 || !Opt.FoldServices || service.Length==visible.Count,Foreground=B(BodyInk)}.MarginOf(9,8,0,7));
             }
         }
-        var toolbar=Pair(Search("搜索运行中的容器",s=>{search=s.Trim();Draw();},"",245),H(Txt("Shell",12,Hint).MarginOf(0,0,8),shells));
-        viewer.MaxHeight=Math.Clamp(ActualHeight-446,125,300);
+        var toolbar=Pair(Search("搜索运行中的容器",s=>{search=s.Trim();Draw();},"",245).Left(),H(Txt("Shell",12,Hint).MarginOf(0,0,8),shells));
+        viewer.MaxHeight=Math.Clamp(ActualHeight-376,135,270);
         var local=H();
         foreach(var shell in AvailableShells())
             local.Put(Btn(LocalShellName(shell),()=>QuickLocal(shell),"terminal",shell==Opt.ShellKind?"soft":"normal").MarginOf(0,0,8));
         var configure=Btn("自选版本和目录",()=>LocalEditor(null),"swap","link",30);
         Pop("新建终端",V(Pair(Txt("Windows 本机",13,Ink,true),configure),local.MarginOf(0,6),
             Txt("默认使用「开发环境」中的版本  ·  "+DefaultDirectory,12,Hint).Tip(DefaultDirectory).MarginOf(0,9),
-            Rule().MarginOf(0,17,0,15),Txt("Docker 容器",13,Ink,true).MarginOf(0,0,0,10),
-            toolbar,Box(viewer,White,8,Line,5).MarginOf(0,12)),[Btn("取消",Dismiss)],605);
+            Rule().MarginOf(0,11,0,10),Txt("Docker 容器",13,Ink,true).MarginOf(0,0,0,7),
+            toolbar,Box(viewer,White,3,Line,3).MarginOf(0,8)),[Btn("取消",Dismiss)],552,dense:true);
         if(!engine.Ready)
         {
             list.Children.Clear();list.Put(Txt("Docker 引擎尚未就绪，本机终端可正常使用。",13,Hint).MarginOf(10,12,10,12));

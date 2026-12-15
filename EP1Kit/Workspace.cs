@@ -58,6 +58,8 @@ public sealed partial class Storage
         if (!StartPages.Contains(config.StartPage)) config.StartPage = "home";
         if (!CloseModes.Contains(config.CloseMode)) config.CloseMode = "ask";
         if (!ShellKinds.Contains(config.ShellKind)) config.ShellKind = "cmd";
+        if (config.TerminalFontSize is < Preferences.SmallestTerminalFont or > Preferences.LargestTerminalFont)
+            config.TerminalFontSize=Preferences.DefaultTerminalFont;
         config.ShellFolder ??= "";
         config.ToolRoots = (config.ToolRoots ?? []).Where(p => !string.IsNullOrWhiteSpace(p) &&
             Regex.IsMatch(p, @"^[a-zA-Z]:[\\/]")).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

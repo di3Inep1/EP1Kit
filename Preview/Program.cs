@@ -57,6 +57,58 @@ public class Program
                     return;
                 }
                 await Save("home");
+                if (Environment.GetCommandLineArgs().Contains("--desktop"))
+                {
+                    if (production) throw new InvalidOperationException("Desktop tests require their own workspace.");
+                    var body=(ContentControl)Get("Body")!;
+                    var menu=(Menu)Get("DesktopMenu")!;
+                    IEnumerable<T> Find<T>(DependencyObject root) where T:DependencyObject
+                    {
+                        if(root is T value) yield return value;
+                        for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)
+                            foreach(var element in Find<T>(VisualTreeHelper.GetChild(root,i)))yield return element;
+                    }
+                    void Command(string group,string text)
+                    {
+                        var parent=menu.Items.OfType<MenuItem>().Single(m=>(string)m.Header==group);
+                        parent.Items.OfType<MenuItem>().Single(m=>(string)m.Header==text).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                        w.UpdateLayout();
+                    }
+                    bool Shows(string text)=>Find<TextBlock>(body).Any(t=>t.Text==text);
+                    storage.Write("启动开发环境","成功");
+                    storage.Write("端口已被占用","错误");
+                    storage.Write("服务状态已刷新");
+                    Command("视图","服务管理");
+                    void ToggleHistory()
+                    {
+                        Find<Button>(body).Single(b=>b.Tag as string=="activity-toggle").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        w.UpdateLayout();
+                    }
+                    if(!Shows("端口已被占用"))throw new Exception("Recent operations missing");
+                    ToggleHistory();
+                    if(Shows("端口已被占用"))throw new Exception("Recent operations not collapsed");
+                    ToggleHistory();
+                    Command("视图","操作日志");
+                    Find<ComboBox>(body).Single().SelectedItem="错误";
+                    w.UpdateLayout();
+                    if(!Shows("端口已被占用") || Shows("启动开发环境"))throw new Exception("Log severity filter");
+                    Find<TextBox>(body).Single().Text="开发";
+                    w.UpdateLayout();
+                    if(Shows("端口已被占用") || Shows("启动开发环境"))throw new Exception("Combined log filters");
+                    Find<ComboBox>(body).Single().SelectedIndex=0;
+                    w.UpdateLayout();
+                    if(!Shows("启动开发环境"))throw new Exception("Log search");
+                    Command("工具","快速搭建");
+                    if(!((Border)Get("Dialog")!).IsVisible || Get("page") is not "store")throw new Exception("Quick setup menu");
+                    Call("Dismiss");
+                    Command("文件","新建终端");
+                    if(!((Border)Get("Dialog")!).IsVisible || Get("page") is not "terminal")throw new Exception("New terminal menu");
+                    await Task.Delay(700);
+                    await Save("new-terminal");
+                    Call("Dismiss");
+                    Console.WriteLine("PASS desktop menus, activity and log filters");
+                    return;
+                }
                 if (Environment.GetCommandLineArgs().Contains("--prefs"))
                 {
                     await SettingsCheck.Run(w, storage, production, Save);

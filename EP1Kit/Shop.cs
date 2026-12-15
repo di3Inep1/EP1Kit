@@ -6,31 +6,40 @@ public partial class MainWindow
     private void Shop()
     {
         var archived = Opt.Installs.Count(i => i.Archived && !i.Standby);
-        if (archived > 0) Actions.Put(Btn($"归档 ({archived})", ArchiveList, "archive").MarginOf(0, 0, 10));
+        if (archived > 0) Actions.Put(Btn($"归档 ({archived})", ArchiveList, "archive").MarginOf(0, 0, 7));
         Actions.Put(Btn("快速搭建", Quick, "bolt", "primary"));
         var tabs = H();
         foreach (var type in new[] { "", "数据库", "缓存", "消息队列", "Web 服务" })
         {
-            var tab = Btn(type == "" ? "全部" : type, () => { shopCategory = type; ShopRedraw(); }, "", shopCategory == type ? "soft" : "normal", 32);
-            tabs.Put(tab.MarginOf(0, 0, 8));
+            tabs.Put(StripTab(type == "" ? "全部" : type, () =>
+            {
+                if (shopCategory == type) return;
+                shopCategory = type;
+                Actions.Children.Clear();
+                Shop();
+            }, shopCategory == type));
         }
-        var cards = new UniformGrid { Columns = 3 }.MarginOf(-7);
-        foreach (var pkg in Packages.Where(x => shopCategory == "" || x.Category == shopCategory))
+        var packages = Packages.Where(p => shopCategory == "" || p.Category == shopCategory).ToArray();
+        var toolbar = InventoryToolbar(tabs, Txt($"共 {packages.Length} 种服务",12,Hint));
+        static Grid PackageLine(params UIElement[] cells) => Cols("1.2* 1.42* 1.2* 82 86 72", cells);
+        var columns = PackageLine(Txt("服务名称",12,Hint),Txt("说明",12,Hint),Txt("默认镜像版本",12,Hint),
+            Txt("默认端口",12,Hint),Txt("已接入",12,Hint),Txt("操作",12,Hint).MarginOf(7));
+        var rows = V();
+        foreach (var pkg in packages)
         {
-            int count = services.Count(s => s.Package.Key == pkg.Key);
-            var head = Cols("52 *", Logo(pkg, 41).Left(), V(Txt(pkg.Name, 15, Ink, true), Txt(pkg.Category, 11.5, Hint).MarginOf(0, 3)).Centered());
-            var install = Btn("安装", () => InstallDialog(pkg), "plus", "start", 30);
-            string label = count > 0 ? $"已接入 {count} 个" : $"端口 {pkg.Port}";
-            var card = Box(V(head, Txt(pkg.Summary, 12.5, Hint).MarginOf(0, 10, 0, 12), Rule(), Pair(Txt(label, 12, count > 0 ? Green : Hint), install).MarginOf(0, 10, 0, 0)), White, 12, Line, 16).MarginOf(7, 0, 7, 14);
-            cards.Put(card);
+            var existing = services.Where(s => s.Package.Key == pkg.Key).ToArray();
+            var name = Cols("36 *", Logo(pkg,26).Left(),Txt(pkg.Name,13,Ink,true).MarginOf(0,0,6));
+            var summary = Txt(pkg.Summary,12,BodyInk).Tip(pkg.Category+" · "+pkg.Summary+"\n"+pkg.Requirement).MarginOf(0,0,8);
+            var version = Mono(pkg.Tag,12.5).Tip("可选版本\n"+string.Join("\n",pkg.Versions)).MarginOf(0,0,8);
+            var port = Mono(pkg.Port.ToString(),13);
+            if(pkg.ConsolePort>0) port.Tip($"服务端口 {pkg.Port}\n控制台端口 {pkg.ConsolePort}");
+            var count = Txt(existing.Length==0?"—":$"{existing.Length} 个",12,existing.Length==0?Muted:Green);
+            if(existing.Length>0) count.Tip(string.Join("\n",existing.Select(x=>x.Name+" · "+x.Source)));
+            var install = Btn("安装", () => InstallDialog(pkg),"plus","link",28).Left().Tip($"选择 {pkg.Name} 版本及端口");
+            rows.Put(InventoryRow(PackageLine(name,summary,version,port,count,install)));
         }
-        double old = (Body.Content as ScrollViewer)?.VerticalOffset ?? 0;
-        var explainer = engine.Ready ? "Docker 引擎已连接" : "Docker 未就绪";
-        var top = Pair(tabs, H(Dot(engine.Ready ? "#19B18B" : "#D99834", 7).MarginOf(0, 0, 7), Txt(explainer, 12, Hint)).MarginOf(0, 0, 3));
-        var scroller = Scroll(V(top.MarginOf(0, 0, 0, 15), cards, HintBar("新实例仅映射到本机。镜像包含运行依赖，安装时会自动避开已有服务的端口。")));
-        Body.Content = scroller;
-        if (old > 0) scroller.ScrollToVerticalOffset(old);
-        void ShopRedraw() { Actions.Children.Clear(); Shop(); }
+        var note = H(Glyph("info",14,Hint), Txt("服务仅映射到本机。安装时会下载所需镜像并避开已占用端口。",12,Hint).MarginOf(7)).MarginOf(16);
+        Body.Content = Rows("40 30 * 1 32",toolbar,InventoryHeader(columns),InventoryScroll(rows,columns),Rule(),note);
     }
     private HashSet<int> Reserved()
     {

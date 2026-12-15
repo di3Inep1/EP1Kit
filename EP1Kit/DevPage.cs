@@ -1,4 +1,3 @@
-using System.Windows.Media.Imaging;
 namespace EP1Kit;
 
 public partial class MainWindow
@@ -22,18 +21,16 @@ public partial class MainWindow
         devRefresh = Btn("重新扫描", async () => await ScanDev(true), "refresh");
         devLaunch = Btn("打开终端", LaunchDev, "terminal", "primary");
         devDownloads = Btn("下载与更新", () => DownloadCenter(), "install", "soft");
-        Actions.Put(devRefresh, Btn("添加目录", AddDevFolder, "plus").MarginOf(9), devDownloads.MarginOf(9), devLaunch.MarginOf(9));
+        Actions.Put(devRefresh, Btn("添加目录", AddDevFolder, "plus").MarginOf(7), devDownloads.MarginOf(7), devLaunch.MarginOf(7));
         devTabs = H();
         devRows = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         devSummary = Txt("", 12, Hint);
-        var toolbar = Pair(devTabs, Search("搜索工具、版本或路径", s => { devQuery = s; DrawDev(); }, "", 199, box => devSearch = box)).MarginOf(18, 0, 19);
-        devHead = DevLine(Txt("开发工具", 12, Hint), Txt("终端版本", 12, Hint).Tip("从 EP1Kit 新开的终端使用此版本"),
-            Txt("Windows PATH", 12, Hint).Tip("按系统和用户 PATH 顺序检测到的版本"), Txt("安装位置", 12, Hint), Txt("操作", 12, Hint).MarginOf(4));
-        var head = Box(devHead, Pale, 0, ""); head.BorderThickness = new Thickness(0,1,0,1); head.BorderBrush = B("#E9EEF3");
-        var bottom = Pair(devSummary, H(Btn("扫描目录", DevFoldersDialog, "folder", "link", 30),
-            Btn("环境备份", BackupDialog, "archive", "link", 30).MarginOf(7))).MarginOf(20, 0, 12);
-        var note = H(Glyph("terminal", 17, Green).MarginOf(0, 0, 8), Txt("切换版本默认只影响 EP1Kit 新开的终端。可在「管理」中单独设置 Windows 用户默认版本。", 12.5, BodyInk));
-        Body.Content = Rows("a *", note.MarginOf(1, 0, 0, 16), Box(Rows("58 38 * 1 45", toolbar, head, devRows, Rule(), bottom), White, 12));
+        var search = Search("搜索工具、版本或路径", s => { devQuery = s; DrawDev(); }, "", 222, box => devSearch = box);
+        devHead = DevLine(Txt("开发工具",12,Hint), Txt("安装数",12,Hint), Txt("终端版本",12,Hint).Tip("默认只影响新开的 EP1Kit 终端。可在「管理」中单独设置 Windows 用户默认版本。"),
+            Txt("Windows PATH",12,Hint).Tip("按系统和用户 PATH 顺序检测到的版本"), Txt("安装目录",12,Hint), Txt("操作",12,Hint).MarginOf(7));
+        var bottom = Pair(devSummary, H(Btn("扫描目录", DevFoldersDialog, "folder", "link", 27),
+            Btn("环境备份", BackupDialog, "archive", "link", 27).MarginOf(7))).MarginOf(16,0,10);
+        Body.Content = Rows("40 30 * 1 32", InventoryToolbar(devTabs, search), InventoryHeader(devHead), devRows, Rule(), bottom);
         _ = ScanDev(false);
     }
     private async Task ScanDev(bool manual)
@@ -63,22 +60,48 @@ public partial class MainWindow
             if (Current()) { devRefresh.IsEnabled = true; devLaunch.IsEnabled = devDownloads.IsEnabled = devInstalls != null; }
         }
     }
-    private static Grid DevLine(params UIElement[] items) => Cols("1.45* 1.08* 1.15* 2.05* 107", items).MarginOf(19, 0, 11);
-    private static readonly Dictionary<string, BitmapImage> devIcons = new();
-    private static FrameworkElement DevMark(DevKind kind)
+    // Tool, service catalogue and Docker lists share the same edge-to-edge layout.
+    private static Grid InventoryToolbar(StackPanel tabs, FrameworkElement filters)
     {
-        if (!devIcons.TryGetValue(kind.Key, out var image))
+        tabs.VerticalAlignment=VerticalAlignment.Bottom;
+        return Pair(tabs, filters.Centered()).MarginOf(6,0,14);
+    }
+    private static Border InventoryHeader(Grid columns)
+    {
+        var header=Box(columns.MarginOf(16,0,12),Pale,0,"");
+        header.BorderThickness=new Thickness(0,1,0,1); header.BorderBrush=B(Line);
+        return header;
+    }
+    private Border InventoryRow(Grid columns)
+    {
+        var row=Box(columns.MarginOf(16,0,12),White,0,"");
+        row.Height=compact?41:44;
+        row.BorderThickness=new Thickness(0,0,0,1);
+        row.BorderBrush=B("#EDF0F4");
+        row.MouseEnter+=(_,_)=>row.Background=B("#F2F7FA");
+        row.MouseLeave+=(_,_)=>row.Background=Brushes.White;
+        return row;
+    }
+    private static ScrollViewer InventoryScroll(StackPanel rows, Grid header, double offset=0)
+    {
+        var scroll=Scroll(rows);
+        header.MarginOf(16,0,12);
+        void Align()
         {
-            image = new BitmapImage(new Uri($"pack://application:,,,/EP1Kit;component/ToolIcons/{kind.Key}.png"));
-            image.Freeze();
-            devIcons[kind.Key] = image;
+            if (scroll.IsLoaded && scroll.ViewportWidth>0)
+                header.MarginOf(16,0,12+Math.Max(0,scroll.ActualWidth-scroll.ViewportWidth));
         }
-        int size = kind.Key switch { "go" or "npm" or "php" => 32, "composer" or "jdk" => 29, "gradle" => 28, _ => 25 };
-        var logo = new Image { Source = image, Height = size, Width = size, Stretch = Stretch.Uniform };
-        RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
-        var mark = Box(logo, "#0D" + kind.Color[1..], 9, "");
-        mark.Width = mark.Height = 36;
-        return mark.Left().Centered().Tip(kind.Title);
+        scroll.ScrollChanged+=(_,_)=>Align();
+        scroll.Loaded+=(_,_)=>Align();
+        if(offset>0)scroll.ScrollToVerticalOffset(offset);
+        return scroll;
+    }
+    private static Grid DevLine(params UIElement[] items) => Cols("1.40* 62 1* 1.09* 2.12* 103", items);
+    private static FrameworkElement DevMark(DevKind kind, int size=26)
+    {
+        var scale = kind.Key switch { "go" or "npm" or "php" => 1, "composer" or "jdk" => .96, _ => .88 };
+        var logo = ProductIcon(kind.Key, Math.Round(size*scale));
+        return new Border { Child=logo, Width=size, Height=size }.Left().Centered().Tip(kind.Title);
     }
     private void DrawDev()
     {
@@ -89,7 +112,7 @@ public partial class MainWindow
         int multi = kinds.Count(k => Count(k) > 1);
         devTabs.Children.Clear();
         foreach (var (index, label) in new[] { (0, $"已检测  {chosen.Count}"), (1, $"多版本  {multi}"), (2, $"未检测  {kinds.Length - chosen.Count}") })
-            devTabs.Put(Btn(label, () => { devFilter = index; DrawDev(); }, "", index == devFilter ? "soft" : "flat", 32).MarginOf(0, 0, 10));
+            devTabs.Put(StripTab(label, () => { devFilter = index; DrawDev(); }, index == devFilter));
         var rows = V();
         string search = devQuery.Trim();
         bool Match(string label) => label.Contains(search, StringComparison.OrdinalIgnoreCase);
@@ -101,43 +124,33 @@ public partial class MainWindow
             if (!Match(kind.Title + " " + kind.Key) && !matches.Any(i => Match(i.FilePath + " " + i.Version + " " + i.Vendor))) continue;
             var current = chosen.FirstOrDefault(i => i.Kind == kind);
             var active = matches.FirstOrDefault(i => i.InPath);
-            var info = V(Txt(kind.Title, 13.5, Ink, true), Txt(matches.Count == 0 ? "未检测到" : matches.Count == 1 ? "已安装" : $"{matches.Count} 个版本", 11.5, matches.Count > 1 ? Green : Hint).MarginOf(0, 2)).Centered();
-            var name = Cols("45 *", DevMark(kind), info);
-            var picked = Mono(current?.Display ?? "—", 14, current == null ? Muted : Green, true).MarginOf(0, 0, 5);
+            var name = Cols("36 *", DevMark(kind), Txt(kind.Title,13,Ink,true).MarginOf(0,0,6));
+            var count = Mono(matches.Count.ToString(),13,matches.Count>1?Green:Hint).MarginOf(11);
+            var picked = Mono(current?.Display ?? "—", 13, current == null ? Muted : Green, true).MarginOf(0, 0, 8);
             if (current != null) picked.Tip("EP1Kit 终端  ·  " + current.FilePath);
-            var system = active == null ? Txt("未匹配", 12, Muted).Tip("未在 Windows PATH 中匹配到独立安装的工具。启动器或别名可能仍可使用。") : Mono(active.Display, 13.5, BodyInk).Tip(active.FilePath);
+            var system = active == null ? Txt("未匹配", 12, Muted).Tip("未在 Windows PATH 中匹配到独立安装的工具。启动器或别名可能仍可使用。") : Mono(active.Display, 13, BodyInk).Tip(active.FilePath);
             var path = Txt(current?.Home ?? "可在线安装或添加目录", 12, current == null ? Muted : BodyInk).MarginOf(0, 0, 12);
             var actions = H();
-            if (current == null) actions.Put(Btn("安装", () => ToolPicker(kind), "install", "link", 30), Symbol("folder","添加本机安装目录",AddDevFolder,30).MarginOf(4));
+            if (current == null) actions.Put(Btn("安装", () => ToolPicker(kind), "install", "link", 28), Symbol("folder","添加本机安装目录",AddDevFolder,28).MarginOf(4));
             else
             {
                 path.Tip("点击复制  " + current.Home); path.Cursor = Cursors.Hand;
                 path.MouseLeftButtonUp += (_, _) => Copy(current.Home);
-                actions.Put(Btn("管理", () => DevVersions(kind), "swap", "link", 30).Tip("管理 " + kind.Title + " 版本"),
-                    Symbol("folder", "打开安装目录", () => OpenPath(current.Home), 30).MarginOf(4));
+                actions.Put(Btn("管理", () => DevVersions(kind), "swap", "link", 28).Tip("管理 " + kind.Title + " 版本"),
+                    Symbol("folder", "打开安装目录", () => OpenPath(current.Home), 28).MarginOf(4));
             }
-            if (visible++ > 0) rows.Put(Rule().MarginOf(19, 0, 16));
-            var row = DevLine(name, picked, system, path, actions);
-            row.Height = compact ? 49 : 59; row.Background = Brushes.Transparent;
-            row.MouseEnter += (_, _) => row.Background = B("#F9FCFC"); row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
-            rows.Put(row);
+            visible++;
+            rows.Put(InventoryRow(DevLine(name, count, picked, system.MarginOf(0,0,8), path, actions)));
         }
         devSummary.Text = $"共 {visible} 种工具  ·  已添加 {Opt.DevFolders.Count} 个扫描目录";
-        devHead.MarginOf(19, 0, 11);
+        devHead.MarginOf(16,0,12);
         if (visible == 0)
         {
             devRows.Content = Loading(search.Length > 0 ? "没有匹配的工具" : devFilter == 1 ? "尚未发现多版本工具" :
                 devFilter == 2 ? "已检测到全部支持的工具" : "没有发现开发工具，可添加本机安装目录。");
             return;
         }
-        var viewer = Scroll(rows);
-        void Align()
-        {
-            if (devRows.Content == viewer && viewer.ViewportWidth > 0)
-                devHead.MarginOf(19, 0, 11 + Math.Max(0, viewer.ActualWidth - viewer.ViewportWidth));
-        }
-        viewer.ScrollChanged += (_, _) => Align(); viewer.Loaded += (_, _) => Align();
-        devRows.Content = viewer;
+        devRows.Content=InventoryScroll(rows,devHead);
     }
     private void LaunchDev()
     {

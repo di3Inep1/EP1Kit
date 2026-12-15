@@ -7,12 +7,13 @@ global using static EP1Kit.Ui;
 using ShapePath = System.Windows.Shapes.Path;
 using Ellipse = System.Windows.Shapes.Ellipse;
 using System.Windows.Automation;
+using System.Windows.Media.Imaging;
 namespace EP1Kit;
 
 public static class Ui
 {
-    public const string Ink = "#182A3E", BodyInk = "#3D5064", Hint = "#73849A", Muted = "#8B9BAE", Line = "#E1E7EE",
-        Green = "#008672", Accent = "#008D78", Light = "#E8F8F3", Danger = "#C34242", Pale = "#F6F8FB", White = "#FFFFFF";
+    public const string Ink = "#1C2835", BodyInk = "#354554", Hint = "#5E7081", Muted = "#8191A1", Line = "#DCE2E8",
+        Green = "#00796B", Accent = "#007F71", Light = "#E2F3EF", Danger = "#BB393D", Pale = "#F4F6F8", White = "#FFFFFF";
     private static readonly Dictionary<string, Brush> brushes = new();
     public static Brush B(string value)
     {
@@ -44,7 +45,7 @@ public static class Ui
     { Text = text, FontFamily = new FontFamily("Segoe UI"), FontSize = size, FontWeight = FontWeights.SemiBold, Foreground = B(color), VerticalAlignment = VerticalAlignment.Center };
     public static StackPanel H(params UIElement[] items) => new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }.Put(items);
     public static StackPanel V(params UIElement[] items) => new StackPanel().Put(items);
-    public static Border Box(UIElement child, string bg = White, double radius = 10, string line = Line, double pad = 0) => new()
+    public static Border Box(UIElement child, string bg = White, double radius = 5, string line = Line, double pad = 0) => new()
     { Background = B(bg), CornerRadius = new CornerRadius(radius), BorderThickness = new Thickness(line == "" ? 0 : 1), BorderBrush = line == "" ? null : B(line), Padding = new Thickness(pad), Child = child };
     public static Border Rule() => new() { Height = 1, Background = B("#EBEFF4") };
     public static Border Dot(string color, double size = 7) => new() { Height = size, Width = size, CornerRadius = new CornerRadius(size), Background = B(color), VerticalAlignment = VerticalAlignment.Center };
@@ -84,18 +85,32 @@ public static class Ui
     public static FrameworkElement Field(string name, FrameworkElement input) => V(Txt(name, 12, BodyInk, true).MarginOf(0, 0, 0, 7), input);
     public static FrameworkElement Search(string prompt, Action<string> changed, string initial = "", double width = 205, Action<TextBox>? capture = null)
     {
-        var input = Input(initial); input.Height = 31; input.BorderThickness = new Thickness(0); input.Padding = new Thickness(0, 5, 2, 4); input.Background = Brushes.Transparent;
+        var input = Input(initial); input.Height = 25; input.FontSize=12; input.BorderThickness = new Thickness(0); input.Padding = new Thickness(0, 2, 2, 2); input.Background = Brushes.Transparent;
         AutomationProperties.SetName(input, prompt); capture?.Invoke(input);
         var placeholder = Txt(prompt, 12, Muted); placeholder.IsHitTestVisible = false; placeholder.Visibility = initial == "" ? Visibility.Visible : Visibility.Collapsed;
         input.TextChanged += (_, _) => { placeholder.Visibility = input.Text == "" ? Visibility.Visible : Visibility.Collapsed; changed(input.Text); };
-        var wrap = Box(Cols("26 *", Glyph("search", 15, Hint).Left(), new Grid().Put(placeholder, input)), White, 7, Line);
-        wrap.Padding = new Thickness(11, 0, 4, 0); wrap.Width = width; wrap.Height = 34; wrap.VerticalAlignment = VerticalAlignment.Center;
+        var wrap = Box(Cols("21 *", Glyph("search", 14, Hint).Left(), new Grid().Put(placeholder, input)), White, 4, Line);
+        wrap.Padding = new Thickness(8, 0, 4, 0); wrap.Width = width; wrap.Height = 28; wrap.VerticalAlignment = VerticalAlignment.Center;
         wrap.MouseLeftButtonDown += (_, _) => input.Focus();
         input.GotFocus += (_, _) => wrap.BorderBrush = B(Accent);
         input.LostFocus += (_, _) => wrap.BorderBrush = B(Line);
         return wrap;
     }
-    public static Button Btn(string text, Action action, string icon = "", string kind = "normal", double height = 36)
+    public static Button StripTab(string text,Action action,bool selected,string icon="")
+    {
+        string color=selected?Green:BodyInk;
+        var button=Btn("",action,"","flat",36);
+        button.Width=double.NaN;
+        button.Padding=new Thickness(10,2,10,0);
+        button.BorderThickness=new Thickness(0,0,0,selected?2:0);
+        button.BorderBrush=selected?B(Accent):Brushes.Transparent;
+        var content=H();
+        if(icon.Length>0)content.Put(Glyph(icon,15,color).MarginOf(0,0,6));
+        button.Content=content.Put(Txt(text,12.5,color,selected));
+        AutomationProperties.SetName(button,text);
+        return button;
+    }
+    public static Button Btn(string text, Action action, string icon = "", string kind = "normal", double height = 30)
     {
         (string bg, string fg, string stroke) = kind switch
         {
@@ -103,7 +118,7 @@ public static class Ui
             "soft" => (Light, Green, Light),
             "danger" => ("#C84040", White, "#C84040"),
             "stop" => (White, BodyInk, "#D9E1E9"),
-            "start" => (White, Green, "#ADDDCF"),
+            "start" => ("Transparent", Green, "Transparent"),
             "link" => ("Transparent", Green, "Transparent"),
             "flat" => ("Transparent", Hint, "Transparent"),
             "warn" => ("#FFF2F1", Danger, "#F7DEDB"),
@@ -119,7 +134,7 @@ public static class Ui
             Background = B(bg),
             BorderBrush = B(stroke),
             Foreground = B(fg),
-            Padding = new Thickness(text == "" ? 0 : kind is "link" or "flat" ? 7 : height < 34 ? 10 : 14, 0, text == "" ? 0 : kind is "link" or "flat" ? 7 : height < 34 ? 10 : 14, 0)
+            Padding = new Thickness(text == "" ? 0 : kind is "link" or "flat" ? 6 : height < 34 ? 9 : 12, 0, text == "" ? 0 : kind is "link" or "flat" ? 6 : height < 34 ? 9 : 12, 0)
         };
         if (text == "") button.Width = height;
         AutomationProperties.SetName(button, text == "" ? icon : text);
@@ -129,17 +144,19 @@ public static class Ui
     public static Button Symbol(string icon, string tip, Action click, double size = 32) => Btn("", click, icon, "flat", size).Tip(tip);
     public static Border Badge(string label, bool ok = false, bool warn = false)
     {
-        string fg = warn ? "#B77424" : ok ? "#09826A" : "#6F8195";
-        var badge = Box(H(Dot(warn ? "#E7A143" : ok ? "#18B48C" : "#9AAABB", 6).MarginOf(0, 0, 6), Txt(label, 12, fg)), warn ? "#FFF6E7" : ok ? "#E6F8F1" : "#F0F3F7", 14, "");
-        badge.Padding = new Thickness(10, 4, 10, 4); return badge.Centered().Left();
+        string fg = warn ? "#A66015" : ok ? Green : Hint;
+        return Box(H(Dot(warn?"#D9922F":ok?"#10A576":"#A2AEBA",7).MarginOf(0,0,6),Txt(label,12,fg)),"Transparent",0,"").Centered().Left();
     }
     public static Border HintBar(string text, bool alert = false)
     {
         return Box(Cols("24 *", Glyph("info", 16, alert ? "#B47528" : Green).Left(), Txt(text, 12, alert ? "#916326" : "#426B65", false, true)),
-            alert ? "#FFF6E9" : "#EFF8F5", 8, "", 12);
+            alert ? "#FFF6E9" : "#EFF8F5", 4, "", 9);
     }
     private static readonly Dictionary<string, string> icons = new()
     {
+        ["sidebar"] = "M4 4 H20 Q22 4 22 6 V18 Q22 20 20 20 H4 Q2 20 2 18 V6 Q2 4 4 4 M9 4 V20",
+        ["up"] = "M5 15 L12 8 19 15",
+        ["services"] = "M3 4 H21 V10 H3 Z M3 14 H21 V20 H3 Z M6 7 H8 M6 17 H8",
         ["database"] = "M3 6 A9 3.5 0 1 1 21 6 A9 3.5 0 1 1 3 6 M3 6 V18 C3 22.5 21 22.5 21 18 V6 M3 12 C3 16.5 21 16.5 21 12",
         ["web"] = "M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 M2 12 H22 M12 2 C5 8 5 16 12 22 C19 16 19 8 12 2",
         ["queue"] = "M3 4 H21 V17 H13 L7 21 V17 H3 Z M7 9 H17 M7 13 H13",
@@ -195,41 +212,20 @@ public static class Ui
         };
         return new Viewbox { Height = size, Width = size, Child = new Canvas { Height = 24, Width = 24 }.Put(shape), VerticalAlignment = VerticalAlignment.Center };
     }
-    public static FrameworkElement Logo(Package p, double size = 40)
+    private static readonly Dictionary<string, BitmapImage> productIcons = new();
+    public static Image ProductIcon(string key, double size)
     {
-        var c = new Canvas { Width = 32, Height = 32 };
-        void Paint(string data, string color, string stroke = "", double width = 1)
+        if (!productIcons.TryGetValue(key, out var image))
         {
-            c.Children.Add(new ShapePath { Data = Geometry.Parse(data), Fill = color == "" ? null : B(color), Stroke = stroke == "" ? null : B(stroke), StrokeThickness = width, StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+            image = new BitmapImage(new Uri($"pack://application:,,,/EP1Kit;component/ToolIcons/{key}.png"));
+            image.Freeze();
+            productIcons[key] = image;
         }
-        switch (p.Key)
-        {
-            case "nginx":
-                Paint("M16 1 L29 8.5 V23.5 L16 31 3 23.5 V8.5 Z", "#08994B");
-                Paint("M10.5 22.5 V9.5 L21.5 22.5 V9.5", "", White, 3.1); break;
-            case "rabbitmq":
-                Paint("M4 3 Q4 2 5 2 H10 V11 H14 V2 H19.5 V11 H27 Q29 11 29 13 V27 Q29 29 27 29 H5 Q3 29 3 27 V3 Z", "#FB7410");
-                Paint("M17 17 H22.5 V22.5 H17 Z", White); break;
-            case "redis":
-                for (int i = 2; i >= 0; i--)
-                {
-                    int y = 10 + i * 5;
-                    Paint($"M1 {y} L16 {y + 5} 31 {y} V{y + 3} L16 {y + 9} 1 {y + 3} Z", "#AD211F");
-                    Paint($"M1 {y} L16 {y - 6} 31 {y} 16 {y + 6} Z", "#EA4136");
-                }
-                Paint("M9 9 L12 8 11 6.3 14 7 16 6 16 8 19 8.7 16 9.5 15 11 13 9.5Z M18 11 L22 9.2 26 10.8 22 12.4Z M8.3 11 A2.4 1.2 0 1 0 13.1 11 A2.4 1.2 0 1 0 8.3 11", White); break;
-            case "mysql":
-                Paint("M29 26 Q25 21 21.5 18 C19 11 15 6 9 6 C6 3 1 3 2 6 Q2 7 6 10 Q7 13 10 16 L12 21 Q14 23 14 17 Q18 21 22 21 L25 25 L25 22 L30 25 M9 9 L9.5 9.3 M7 10 Q11 11 12 14", "", p.Color, 1.65);
-                Paint("M21 19 Q27 19 30 24", "", p.Color, 1.4); break;
-            case "mongo":
-                Paint("M16 1 C12 8 1 18 16 29 C30 18 21 9 16 1Z", p.Color);
-                Paint("M16 10 V31", "", "#88B381", 1.2); break;
-            default:
-                var text = Txt(p.Key == "postgres" ? "Pg" : p.Key == "mariadb" ? "M" : p.Key == "memcached" ? "Mᶜ" : "S", 18, p.Color, true);
-                Canvas.SetTop(text, 3); Canvas.SetLeft(text, 4); c.Children.Add(text); break;
-        }
-        var view = new Viewbox { Height = size * .72, Width = size * .72, Child = c };
-        var box = Box(view, p.Tint, 10, ""); box.Width = box.Height = size; return box.Centered();
+        var icon = new Image { Source=image, Width=size, Height=size, Stretch=Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
+        return icon.Centered();
     }
+    public static FrameworkElement Logo(Package p, double size = 40) =>
+        p.Key == "service" ? Glyph("services", size, p.Color) : ProductIcon(p.Key, size);
 }
 

@@ -25,7 +25,7 @@ public partial class MainWindow
         foreach (var kind in DevTools.Kinds.Where(k => Opt.DevChoices.ContainsKey(k.Key)))
         {
             string file = Opt.DevChoices[kind.Key];
-            var label = V(Txt(kind.Title, 13, Ink, true), Txt(file, 12, File.Exists(file) ? Hint : Danger).Tip(file).MarginOf(0, 3));
+            var label = Cols("154 *", Txt(kind.Title,12.5,Ink,true), Txt(file,12,File.Exists(file) ? Hint : Danger).Tip(file));
             bool node = kind.Key is "node" or "npm";
             pinned.Put(Rule(), Pair(label.MarginOf(0,0,12), Btn("取消固定", () =>
             {
@@ -38,15 +38,15 @@ public partial class MainWindow
                         if (node) { p.DevChoices.Remove("node"); p.DevChoices.Remove("npm"); }
                     })) { Dismiss(); DrawPage(); }
                 });
-            }, "", "link", 30)).MarginOf(0,11,0,11));
+            }, "", "link", 28)).MarginOf(0,3,0,3));
         }
         return V(Section("开发终端",
-            SettingRow("默认终端", "从「开发环境」打开或自选版本时默认使用此程序。每个标签可以单独切换。", shell),
+            SettingRow("默认终端", "新建本机标签时使用，可在每个标签里单独切换。", shell),
             Rule(), SettingRow("起始目录", start, folderActions)),
             Section("工具与版本",
-            SettingRow("附加扫描目录", $"已添加 {Opt.DevFolders.Count} 个目录。自动扫描 PATH 和常见安装位置时仅读取文件信息。", Btn("扫描目录", DevFoldersDialog, "folder")), Rule(),
-            SettingRow($"终端固定版本  ·  {Opt.DevChoices.Count}", "未固定时优先匹配 Windows PATH。切换和取消固定只影响新开的 EP1Kit 终端。", Btn("管理版本", () => Navigate("dev"), "swap")), pinned),
-            Section("Windows 用户环境", SettingRow("环境变量与恢复", "在开发环境的「管理」中设置用户默认版本，应用前会确认并加密备份。", Btn("环境备份", BackupDialog, "archive"))));
+            SettingRow("附加扫描目录", $"已添加 {Opt.DevFolders.Count} 个目录。扫描工具时仅读取文件信息。", Btn("扫描目录", DevFoldersDialog, "folder")), Rule(),
+            SettingRow($"终端固定版本  ·  {Opt.DevChoices.Count}", "仅影响新开的终端。未固定时优先匹配 Windows PATH。", Btn("管理版本", () => Navigate("dev"), "swap")), pinned),
+            Section("Windows 用户环境", SettingRow("环境变量与恢复", "在开发环境中设置用户默认版本，应用前会确认并加密备份。", Btn("环境备份", BackupDialog, "archive"))));
     }
     private StackPanel BackupPreferences()
     {
@@ -57,11 +57,12 @@ public partial class MainWindow
         catch (Exception ex) { return V(HintBar(App.ErrorMessage(ex),true)); }
         if (skipped > 0) list.Put(Txt($"已跳过 {skipped} 个无法读取或不属于当前工作区的备份。", 12, Danger, false, true).MarginOf(0,0,0,11));
         if (history.Count == 0)
-            list.Put(Box(Txt("还没有偏好备份。可以手动创建，恢复或重置前也会自动创建。", 12.5, Hint, false, true), Pale, 8, "", 14));
+            list.Put(Txt("还没有偏好备份。恢复或重置前会自动创建备份。",12,Hint,false,true).MarginOf(0,6));
         foreach (var saved in history)
         {
-            var label = V(Txt(saved.Reason, 13, Ink, true), Txt($"{saved.When.ToLocalTime():yyyy-MM-dd HH:mm:ss}  ·  {saved.Values.WindowsServices.Count} 个手动服务  ·  {saved.Values.DevChoices.Count} 个固定版本", 12, Hint).MarginOf(0,4));
-            list.Put(Pair(label, Btn("预览恢复", () => PreviewPreferenceChange(saved), "restore", "link", 30)).MarginOf(0,8,0,10), Rule());
+            var label = Cols("154 165 *", Txt(saved.Reason,12.5,Ink,true), Mono($"{saved.When.ToLocalTime():yyyy-MM-dd HH:mm:ss}",12.5,BodyInk),
+                Txt($"{saved.Values.WindowsServices.Count} 个手动服务  ·  {saved.Values.DevChoices.Count} 个固定版本", 12, Hint));
+            list.Put(Rule(),Pair(label, Btn("预览恢复", () => PreviewPreferenceChange(saved), "restore", "link", 28)).MarginOf(0,4,0,4));
         }
         void SaveCopy()
         {
@@ -71,10 +72,10 @@ public partial class MainWindow
         var open = Btn("打开目录", () => OpenPath(store.PreferencesDirectory), "folder", "link", 30);
         open.IsEnabled = Directory.Exists(store.PreferencesDirectory);
         return V(Section("偏好设置",
-            SettingRow("创建偏好备份", "保存窗口行为、刷新、服务接入、容器显示、终端目录和版本选择。仅当前 Windows 用户可读取。", Btn("立即备份", SaveCopy, "archive", "primary")),
-            Rule(), SettingRow("恢复默认偏好", "工作目录、已安装实例、网站、数据库和 Windows 环境变量会原样保留。", Btn("恢复默认", () => PreviewPreferenceChange(null), "restore"))),
-            Section("Windows 用户环境", SettingRow("用户环境变量备份", "仅记录通过 EP1Kit 调整的用户 PATH 和相关变量。可单独查看和恢复。", Btn("环境备份", BackupDialog, "archive"))),
-            Section($"偏好备份记录  ·  {history.Count}", Pair(Txt(store.PreferencesDirectory, 12, Hint).Tip(store.PreferencesDirectory), open).MarginOf(0,-6,0,9), list));
+            SettingRow("创建偏好备份", "保存窗口、服务接入、终端和工具偏好。仅当前用户可读取。", Btn("立即备份", SaveCopy, "archive", "primary")),
+            Rule(), SettingRow("恢复默认偏好", "保留工作目录、实例、站点、数据库和系统环境。", Btn("恢复默认", () => PreviewPreferenceChange(null), "restore"))),
+            Section("Windows 用户环境", SettingRow("用户环境变量备份", "单独恢复 EP1Kit 调整过的用户 PATH 和相关变量。", Btn("环境备份", BackupDialog, "archive"))),
+            Section($"偏好备份记录  ·  {history.Count}", Pair(Txt(store.PreferencesDirectory, 12, Hint).Tip(store.PreferencesDirectory), open).MarginOf(0,0,0,3), list));
     }
     private void PreviewPreferenceChange(PreferenceBackup? saved)
     {
@@ -85,7 +86,7 @@ public partial class MainWindow
         {
             return Cols("126 * *", Txt(name, 12.5, title ? Hint : BodyInk, title),
                 Txt(before, 12.5, title ? Hint : BodyInk, title).MarginOf(0,0,10).Tip(before),
-                Txt(after, 12.5, title || before == after ? Hint : Green, title || before != after).Tip(after)).MarginOf(0,9,0,9);
+                Txt(after, 12.5, title || before == after ? Hint : Green, title || before != after).Tip(after)).MarginOf(0,6,0,6);
         }
         string Home(Preferences p) => PickTitle(Storage.StartPages,StartTitles,p.StartPage);
         string CloseAction(Preferences p) => PickTitle(Storage.CloseModes,CloseTitles,p.CloseMode);
@@ -98,6 +99,8 @@ public partial class MainWindow
             LineOf("启动页面", Home(Opt), Home(next)), LineOf("关闭行为", CloseAction(Opt), CloseAction(next)),
             LineOf("自动刷新", RefreshTitle(Opt.Refresh), RefreshTitle(next.Refresh)), LineOf("Windows 服务", Services(Opt), Services(next)),
             LineOf("服务容器", DockerGroups(Opt),DockerGroups(next)), LineOf("默认终端", Shell(Opt),Shell(next)),
+            LineOf("终端字号", Opt.TerminalFontSize+" px",next.TerminalFontSize+" px"),
+            LineOf("导航栏",Opt.CompactNavigation?"仅图标":"完整",next.CompactNavigation?"仅图标":"完整"),
             LineOf("终端起始目录", Folder(Opt),Folder(next)), LineOf("开发工具", Dev(Opt),Dev(next)));
         var details = V();
         foreach (var (label,p) in new[] { ("当前", (Preferences)Opt), ("恢复后", next) })

@@ -30,14 +30,15 @@ public partial class MainWindow
         Shade.Visibility = Visibility.Collapsed; Shell.IsEnabled = true; Dialog.Child = null;
         if (OnTerminalPage) FocusTerminal();
     }
-    private void Pop(string title, FrameworkElement content, IEnumerable<Button>? buttons = null, double width = 520, bool locked = false)
+    private void Pop(string title, FrameworkElement content, IEnumerable<Button>? buttons = null, double width = 520, bool locked = false, bool dense = false)
     {
         EndToolLookup();
         Notice.Visibility = Visibility.Collapsed;
-        var heading = Pair(Txt(title, 18, Ink, true), locked ? new Border() : Symbol("close", "关闭", Dismiss, 30)).MarginOf(0, 0, 0, 16);
+        Dialog.Padding=dense ? new Thickness(17,12,17,15) : new Thickness(20,16,20,18);
+        var heading = Pair(Txt(title, dense ? 15 : 16, Ink, true).Tip(title), locked ? new Border() : Symbol("close", "关闭", Dismiss, 27)).MarginOf(0, 0, 0, dense?9:13);
         var bottom = H().Right();
         if (buttons != null) foreach (var b in buttons) { b.MarginOf(9); bottom.Put(b); }
-        if (bottom.Children.Count > 0) bottom.MarginOf(0, 21);
+        if (bottom.Children.Count > 0) bottom.MarginOf(0,dense?12:16);
         Dialog.Width = width; Dialog.Child = Rows("a * a", heading, Scroll(content), bottom);
         Shade.Visibility = Visibility.Visible; Shell.IsEnabled = false;
         KeyboardNavigation.SetTabNavigation(Dialog, KeyboardNavigationMode.Cycle);

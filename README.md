@@ -1,4 +1,4 @@
-# EP1Kit 1.9.0 · 你的本地开发工具箱
+# EP1Kit 1.9.1 · 你的本地开发工具箱
 
 在 Windows 上管理本地服务、开发环境和 Docker 容器。把 CMD、PowerShell 和容器 Shell 放在同一个窗口，给每个标签选择独立的工具版本和启动配置。
 
@@ -6,16 +6,19 @@
 
 ## 现在可以做什么
 
+在顶部菜单点「文件 → 新建终端」或「工具 → 快速搭建」，从任意页面开始工作。用「视图 → 收起侧栏」为终端和表格腾出空间。底部状态栏左侧可进入 Docker 管理，右侧可打开当前工作目录。
+
 | 入口 | 适用范围 | 主要操作 |
 | --- | --- | --- |
+| 服务管理 | EP1Kit 实例与已接入的 Windows 服务 | 按运行状态筛选，点击端口复制地址，右键操作单个服务，批量启停，查看最近 5 条操作 |
 | 快速搭建 | 本机 Docker Desktop 的 Linux 容器 | 并发安装 MySQL、Redis、RabbitMQ 和 Nginx，查看和切换服务版本 |
 | 专用管理页 | 由 EP1Kit 安装并验证身份的本地实例 | 管理 MySQL 数据、测试和回滚 Nginx 配置、查看 RabbitMQ 队列 |
 | Docker 管理 | 本机全部容器，默认折叠 EP1Kit 服务 | 拉取镜像、创建容器、启停、查看日志、打开多标签交互终端 |
 | 开发环境 | Windows 原生 JDK、Node.js、Go、PHP、npm、Composer 等 13 种工具 | 检查更新、校验下载、并存安装、选择终端版本 |
 | 终端 | CMD、Windows PowerShell、PowerShell 7、本机 Docker | 选择当前标签的工具版本，复制启动设置，切换 Shell，后台保留会话 |
-| Windows 服务 | 本机已接入的服务 | 查看状态、启动、停止、重启 |
+| 操作日志 | 最近 300 条操作 | 按级别和关键词筛选，复制单条记录，打开日志目录 |
 
-切换 MySQL 版本会使用独立的数据目录，跨版本带数据需要另外迁移。开发工具的版本选择默认只作用于 EP1Kit 新开的终端，写入 Windows 用户环境变量前会预览、确认并备份。
+接入的 Windows 服务仅支持查看状态、启动、停止和重启。切换 MySQL 版本会使用独立的数据目录，跨版本带数据需要另外迁移。开发工具的版本选择默认只作用于 EP1Kit 新开的终端，写入 Windows 用户环境变量前会预览、确认并备份。
 
 ## 开发与构建
 
@@ -46,10 +49,11 @@ dotnet run --project .\EP1Kit\EP1Kit.csproj -c Release --no-build
 | Native.cs | Windows 服务枚举与启停，仅用于首页 |
 | Nginx.cs、SiteAdmin.cs | 本地站点目录、配置预检、备份和回滚 |
 | LocalAdmin.cs | 本机实例验证、MySQL 数据管理、RabbitMQ HTTP API |
-| MainWindow.xaml.cs、Dialogs.cs、Shop.cs、SystemPages.cs | 首页、安装、详情、运行环境和设置 |
+| MainWindow.xaml.cs、DesktopShell.cs、HomePage.cs | 窗口与导航、顶部菜单、状态栏、服务列表与最近操作 |
+| Dialogs.cs、Shop.cs、SystemPages.cs | 服务详情与批量操作、服务商店、日志筛选、运行环境与工作目录 |
 | ToolsPage.cs、DataPanels.cs | 专用面板、实例选择和数据表格 |
 | DockerPage.cs、DockerManager.cs、DockerDialogs.cs | 本机容器、镜像、操作对话框及终端入口 |
-| TerminalPage.cs、TerminalProfiles.cs | 统一终端页、本机开发环境选择、快捷键与粘贴确认 |
+| TerminalPage.cs、TerminalProfiles.cs | 统一终端页、版本栏与本机环境选择、字号、快捷键与粘贴确认 |
 | LocalTerminal.cs、LocalProfiles.cs | ConPTY 与本机进程通信、独立的环境变量和 npm 入口 |
 | ContainerProfiles.cs、ContainerTools.cs | 扫描容器内工具目录，选择并复核当前标签的版本 |
 | ContainerTerminal.cs | 本机 Docker Engine 的交互式 exec 会话、双向终端数据流、行列调整与独立终端 |
@@ -65,6 +69,8 @@ dotnet run --project .\EP1Kit\EP1Kit.csproj -c Release --no-build
 ## 多标签终端
 
 从左侧「终端」新建标签，或通过「开发环境」和「Docker 管理」进入同一页面。切换「环境版本」后，可保留原会话并新建标签，或确认后仅重启当前标签。应用退出时终端随之关闭，标签配置不会写回全局偏好。
+
+标签下方的版本栏按可用宽度显示最多 3 项工具，点击版本可直接定位到该工具，点击「+N」可查看完整清单。终端默认字号为 13 px。点击底部「Aa」可在 11 至 20 px 之间调整，按 Ctrl+0 恢复默认。字号对所有内嵌标签生效，并随工作区偏好保存。
 
 本机标签通过 Windows ConPTY 启动 CMD、Windows PowerShell 或 PowerShell 7。每个标签保留独立的工具清单和启动目录，创建进程时单独构造 PATH、JAVA_HOME 等变量。对包含 npm CLI 的 Node.js 安装，工作区缓存中的 npm 和 npx 启动脚本按进程环境选用对应的 CLI，以避免加载另一套全局 npm。
 

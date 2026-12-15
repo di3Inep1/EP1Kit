@@ -7,7 +7,7 @@ public partial class MainWindow
         var db = new DatabaseAdmin(local);
         var x = local.Instance;
         string selected = "", table = "", mode = "data";
-        var pick = new ComboBox { MinWidth = 150, MaxWidth = 240 };
+        var pick = new ComboBox { MinWidth = 150, MaxWidth = 240, Height=30, MinHeight=30, FontSize=12.5 };
         var tables = V(); var tabs = H();
         var right = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         var label = Txt("数据表", 13, Ink, true);
@@ -19,7 +19,7 @@ public partial class MainWindow
         bool Current() => toolEpoch == epoch && !closed;
         void Error(Exception e)
         {
-            if (Current()) right.Content = Box(HintBar(e.Message, true).MarginOf(15, 15, 15, 0), White, 10, "");
+            if (Current()) right.Content = HintBar(e.Message, true).MarginOf(12, 12, 12);
         }
         async void RunSql()
         {
@@ -34,17 +34,17 @@ public partial class MainWindow
             catch (Exception e) { if (Current() && request == tabRequest) sqlResult.Content = HintBar(e.Message, true).MarginOf(0, 5); }
         }
         sql.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; RunSql(); } };
-        var sqlToolbar = Pair(Txt("只读查询  ·  最多显示 200 行", 12, Hint), Btn("运行查询", RunSql, "start", "primary", 32).Tip("运行查询 (Ctrl+Enter)"));
-        var sqlPane = Rows("122 a *", sql, sqlToolbar.MarginOf(0, 10, 0, 10), sqlResult).MarginOf(14, 11, 14, 4);
+        var sqlToolbar = Pair(Txt("只读查询  ·  最多显示 200 行", 12, Hint), Btn("运行查询", RunSql, "start", "primary", 28).Tip("运行查询 (Ctrl+Enter)"));
+        var sqlPane = Rows("121 39 1 *", sql, sqlToolbar.MarginOf(11,0,11), Rule(), sqlResult);
         void DrawNames()
         {
             tables.Children.Clear();
             foreach (string name in names.Where(n => n.Contains(filterText, StringComparison.OrdinalIgnoreCase)))
             {
-                var btn = Btn("", () => { table = name; mode = "data"; DrawNames(); ReadRight(); }, "", "flat", 33);
+                var btn = Btn("", () => { table = name; mode = "data"; DrawNames(); ReadRight(); }, "", "flat", 28);
                 btn.Width = double.NaN; btn.HorizontalContentAlignment = HorizontalAlignment.Stretch; btn.Padding = new Thickness(9, 0, 7, 0);
                 btn.Content = Cols("22 *", Glyph("grid", 14, name == table ? Green : Muted).Left(), Txt(name, 12.5, name == table ? Green : BodyInk, name == table));
-                if (name == table) btn.Background = B(Light); btn.Tip(name); tables.Put(btn.MarginOf(0, 0, 1, 3));
+                if (name == table) btn.Background = B(Light); btn.Tip(name); tables.Put(btn.MarginOf(0, 0, 1, 1));
             }
             if (tables.Children.Count == 0) tables.Put(Txt(names.Length == 0 ? "此数据库还没有表" : "未找到匹配的表", 12, Hint).MarginOf(8, 13));
         }
@@ -55,8 +55,7 @@ public partial class MainWindow
             foreach (var pair in new[] { ("data", "数据预览"), ("schema", "表结构"), ("sql", "SQL 查询") })
             {
                 string key = pair.Item1;
-                var b = Btn(pair.Item2, () => { mode = key; ReadRight(); }, "", mode == key ? "soft" : "flat", 31);
-                tabs.Put(b.MarginOf(0, 0, 6));
+                tabs.Put(StripTab(pair.Item2, () => { mode = key; ReadRight(); }, mode == key));
             }
             hint.Text = mode == "sql" ? selected : table;
             if (mode == "sql") { right.Content = sqlPane; return; }
@@ -110,9 +109,18 @@ public partial class MainWindow
         var create = Btn("新建数据库", NewDatabase, "plus", "primary").MarginOf(10);
         var search = Search("筛选数据表", v => { filterText = v; DrawNames(); }, "", double.NaN);
         var head = Pair(H(Glyph("database", 18, Green).MarginOf(0, 0, 8), Txt("数据库", 13, Ink, true).MarginOf(0, 0, 12), pick), H(backup, create));
-        var panel = Box(Rows("a a *", Pair(label, addTable).MarginOf(3, 1, 0, 9), search.MarginOf(0, 0, 0, 10), Scroll(tables)), White, 11, Line, 13);
-        var pane = Box(Rows("55 1 *", Pair(tabs, hint).MarginOf(13, 0, 15), Rule(), right), White, 11);
-        Body.Content = Rows("a 15 *", Box(Pad(head, 16, 13), White, 11), new Border(), Cols("211 14 *", panel, new Border(), pane));
+        var panel = Box(Rows("36 a *", Pair(label, addTable).MarginOf(13,0,6), search.MarginOf(9,0,9,7), Scroll(tables).MarginOf(5,0,3)), Pale,0,"");
+        hint.TextAlignment = TextAlignment.Right;
+        var pane = Rows("36 1 *", Cols("a *",tabs, hint.MarginOf(10,0,13)), Rule(), right);
+        var splitter = new GridSplitter
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch, Background=B(Line), ResizeDirection=GridResizeDirection.Columns,
+            ResizeBehavior=GridResizeBehavior.PreviousAndNext, ShowsPreview=true
+        };
+        var browser = Cols("204 3 *", panel, splitter, pane);
+        browser.ColumnDefinitions[0].MinWidth=168;
+        browser.ColumnDefinitions[0].MaxWidth=320;
+        Body.Content = Rows("42 1 *", head.MarginOf(13,0,13), Rule(), browser);
         async void LoadTables()
         {
             int request = ++refresh; tabRequest++;
@@ -162,23 +170,22 @@ public partial class MainWindow
         var api = new BrokerAdmin(local);
         var tabs = H();
         string section = brokerTabs.GetValueOrDefault(x.Id) ?? "queues";
-        var stats = new UniformGrid { Rows = 1, Columns = 4 }.MarginOf(-6, 0, -6);
+        var stats = new UniformGrid { Rows = 1, Columns = 4 };
         var data = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Content = Loading() };
         var controls = H();
         var note = Txt(x.Name + "  ·  127.0.0.1:" + x.ConsolePort, 12, Hint);
         var web = Btn("打开官方控制台", async () =>
         {
             try { await local.Verify(); Runner.Open($"http://127.0.0.1:{x.ConsolePort}/"); } catch (Exception e) { Toast(e.Message, true); }
-        }, "open", "link", 32);
+        }, "open", "link", 28);
         var banner = Pair(H(Glyph("queue", 16, Green).MarginOf(0, 0, 8), note), H(Btn("复制用户名", () => Copy("admin"), "copy", "link", 30),
             Btn("复制密码", () => Copy(local.Secret()), "copy", "link", 30).MarginOf(5), web.MarginOf(6)));
-        var listing = Box(Rows("57 1 *", Pair(tabs, controls).MarginOf(13, 0, 15), Rule(), data), White, 12);
-        Body.Content = Rows("92 14 * 44", stats, new Border(), listing, banner);
+        var listing = Rows("36 1 *", Pair(tabs, controls).MarginOf(4, 0, 12), Rule(), data);
+        Body.Content = Rows("35 1 * 1 35", Box(stats, Pale, 0, ""), Rule(), listing, Rule(), banner.MarginOf(13,0,10));
         int request = 0;
         void Metric(string label, string value, string iconName, string color)
         {
-            var block = Pair(V(Txt(label, 12, Hint), Number(value, 24).MarginOf(0, 3)).Centered(), Glyph(iconName, 21, color));
-            stats.Put(Box(block, White, 11, Line, 16).MarginOf(6, 0, 6));
+            stats.Put(H(Glyph(iconName, 15, color), Txt(label,12,BodyInk).MarginOf(7,0,9), Mono(value,14,Ink,true)).MarginOf(14));
         }
         void Metrics(BrokerView? state)
         {
@@ -210,10 +217,9 @@ public partial class MainWindow
             tabs.Children.Clear(); controls.Children.Clear();
             foreach (var pair in new[] { ("queues", "队列"), ("exchanges", "交换机"), ("bindings", "绑定"), ("connections", "连接"), ("vhosts", "虚拟主机") })
             {
-                var b = Btn(pair.Item2, () => { section = pair.Item1; brokerTabs[x.Id] = section; Load(); }, "", section == pair.Item1 ? "soft" : "flat", 31);
-                tabs.Put(b.MarginOf(0, 0, 5));
+                tabs.Put(StripTab(pair.Item2, () => { section = pair.Item1; brokerTabs[x.Id] = section; Load(); }, section == pair.Item1));
             }
-            if (section is "queues" or "exchanges" or "bindings") controls.Put(Btn(section == "queues" ? "新建队列" : section == "exchanges" ? "新建交换机" : "新增绑定", Create, "plus", "primary", 32));
+            if (section is "queues" or "exchanges" or "bindings") controls.Put(Btn(section == "queues" ? "新建队列" : section == "exchanges" ? "新建交换机" : "新增绑定", Create, "plus", "primary", 28));
             data.Content = Loading("正在读取 RabbitMQ 管理接口…");
             try
             {

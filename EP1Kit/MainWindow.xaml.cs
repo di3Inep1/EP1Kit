@@ -16,47 +16,36 @@ public partial class MainWindow : Window
     private string page = "home", filter = "", query = "", shopCategory = "";
     private readonly string[] titles = ["服务管理", "服务商店", "操作日志", "Nginx 配置", "MySQL 数据库", "RabbitMQ 面板", "Docker 管理", "开发环境", "终端", "偏好设置"];
     private readonly string[] pages = ["home", "store", "logs", "nginx", "mysql", "rabbitmq", "engine", "dev", "terminal", "settings"];
-    private readonly string[] navIcons = ["grid", "shop", "log", "web", "database", "queue", "engine", "layers", "terminal", "settings"];
-    private readonly List<Button> navItems = [];
-    private ContentControl? homeTable, homeMetrics;
+    private readonly string[] navIcons = ["services", "shop", "log", "web", "database", "queue", "engine", "layers", "terminal", "settings"];
+    private ContentControl? homeTable, homeHistory;
     private StackPanel? homeTabs;
     private Button? scanButton;
-    private TextBlock? totalLabel;
-    private Grid? homeLayout, tableHeading;
+    private Grid? tableHeading;
     private bool compact;
     public MainWindow(Storage data)
     {
         store = data; InitializeComponent();
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 20); Height = Math.Min(Height, SystemParameters.WorkArea.Height - 20);
         if (SystemParameters.WorkArea.Height < MinHeight + 15) MinHeight = Math.Max(520, SystemParameters.WorkArea.Height - 15);
-        Machine.Put(Glyph("desktop", 15, Hint).MarginOf(0, 0, 8), Txt("本机工作区", 12, Hint),
-            Txt("/", 12, "#A8B4C2").MarginOf(10, 0, 10), Txt(Environment.MachineName, 12, Hint));
+        ReleaseNumber.Text="v"+typeof(App).Assembly.GetName().Version!.ToString(3);
+        Machine.Put(Glyph("desktop",14,Hint),Txt(Environment.MachineName,11.5,Hint).MarginOf(6));
+        BuildDesktopMenu();
         void WindowCommands()
         {
             FrameCommands.Children.Clear();
             var max = WindowState == WindowState.Maximized;
-            foreach (var b in new[]{Symbol("minus","最小化",()=>WindowState=WindowState.Minimized,38),
-                Symbol(max?"restore":"max",max?"还原":"最大化",()=>WindowState=max?WindowState.Normal:WindowState.Maximized,38),Symbol("close","关闭窗口",Close,38)})
+            foreach (var b in new[]{Symbol("minus","最小化",()=>WindowState=WindowState.Minimized,34),
+                Symbol(max?"restore":"max",max?"还原":"最大化",()=>WindowState=max?WindowState.Normal:WindowState.Maximized,34),Symbol("close","关闭窗口",Close,34)})
             { b.Width = 44; b.Focusable = false; FrameCommands.Children.Add(b); }
         }
         StateChanged += (_, _) => { if (WindowState != WindowState.Minimized) restoreState = WindowState; Outer.Margin = WindowState == WindowState.Maximized ? new Thickness(7) : new Thickness(0); WindowCommands(); };
         WindowCommands();
-        for (int i = 0; i < pages.Length; i++)
-        {
-            if (i is 0 or 3 or 6) Nav.Put(Txt(i == 0 ? "工作台" : i == 3 ? "服务工具" : "系统", 11, "#899DB4", true).MarginOf(15, i == 0 ? 0 : 17, 0, 7));
-            int index = i;
-            var nav = new Button { Height = 36, BorderThickness = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(14, 0, 0, 0) }.MarginOf(0, 0, 0, 3);
-            nav.Click += (_, _) => Navigate(pages[index]); navItems.Add(nav); Nav.Put(nav);
-        }
         SizeChanged += (_, e) =>
         {
             bool small = e.NewSize.Height < 735;
             if (small == compact) return;
             compact = small;
-            foreach (var nav in navItems) nav.Height = compact ? 27 : 36;
-            foreach (var group in Nav.Children.OfType<TextBlock>())
-                group.MarginOf(15, group.Text == "工作台" ? 0 : compact ? 9 : 17, 0, compact ? 5 : 7);
-            if (page == "home") { SizeHome(); UpdateTable(); }
+            if (page == "home") { UpdateTable(); DrawRecentActivity(); }
             if (page == "engine" && dockerTab is "containers" or "images" && engine.Ready) DrawDockerRows();
             if (page == "dev") DrawDev();
         };
@@ -95,18 +84,12 @@ public partial class MainWindow : Window
         }
         if (target == "settings" && page != target) settingsTab = "general";
         page = target; filter = ""; query = ""; shopCategory = "";
-        for (int i = 0; i < pages.Length; i++)
-        {
-            bool active = pages[i] == target;
-            string fg = active ? "#73ECD1" : "#C4D1DF";
-            navItems[i].Background = B(active ? "#194448" : "Transparent");
-            navItems[i].Content = H(Glyph(navIcons[i], 18, fg).MarginOf(0, 0, 13), Txt(titles[i], 13.5, fg, active));
-        }
         DrawPage();
     }
     private void DrawPage()
     {
         toolEpoch++; dirtyConfig = false;
+        BuildNavigation();
         PageTitle.Text = titles[Array.IndexOf(pages, page)];
         Actions.Children.Clear();
         TerminalDeck.Visibility = OnTerminalPage ? Visibility.Visible : Visibility.Collapsed;
@@ -123,36 +106,19 @@ public partial class MainWindow : Window
         }
         DrawSide(); DrawFooter();
     }
-    private void DrawSide()
-    {
-        SideFooter.Children.Clear();
-        string color = engine.Ready ? "#55E3B7" : "#EFC07C";
-        var card = new Button { Background = B("#1C3044"), BorderBrush = B("#2C4255"), Height = 79, Padding = new Thickness(13, 10, 11, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        card.Content = V(Pair(H(Glyph("engine", 16, "#B6C9DD").MarginOf(0, 0, 7), Txt("Docker 引擎", 13, "#E0EAF2", true)), Glyph("right", 14, "#869CB3")),
-            H(Dot(color, 6).MarginOf(1, 0, 7), Txt(engine.Ready ? "就绪  ·  " + engine.Version : engine.Message, 11, color)).MarginOf(0, 10, 0, 0));
-        card.Click += (_, _) => { dockerTab = "containers"; Navigate("engine"); };
-        var rootLink = Btn("", () => OpenPath(store.Root), "", "flat", 38);
-        rootLink.Width = double.NaN;
-        rootLink.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        rootLink.Padding = new Thickness(10, 0, 10, 0);
-        rootLink.Content = Cols("24 *", Glyph("folder", 16, "#A6BED4").Left(), Txt(store.Root, 12, "#B9CCDD"));
-        rootLink.Tip("打开工作目录  " + store.Root);
-        var version = typeof(App).Assembly.GetName().Version!.ToString(3);
-        SideFooter.Put(rootLink.MarginOf(0, 0, 0, 9), card, Pair(Txt("EP1Kit", 11, "#8398AE"), Txt("v" + version, 11, "#8398AE")).MarginOf(6, 16, 6, 0));
-    }
     private void DrawFooter()
     {
         Footer.Children.Clear();
         if (OnTerminalPage)
         {
             Footer.Put(Pair(H(Glyph("terminal",15,Hint).MarginOf(0,0,7),
-                Txt($"{terminalTabs.Count(t=>t.State=="已连接")} 个会话已连接",12,Hint)),
-                Txt("Ctrl+Tab 切换   ·   Ctrl+Shift+C / V 复制粘贴   ·   Ctrl+C 中断",12,Hint)));
+                Txt($"{terminalTabs.Count(t=>t.State=="已连接")} 个会话已连接",11.5,Hint)),
+                Txt("Ctrl+Tab 切换    Ctrl+Shift+C / V 复制粘贴    Ctrl+C 中断",11.5,Hint)));
             return;
         }
         var scanTime = page == "dev" ? devScanned : lastScan;
-        var left = H(Glyph("clock", 14, Muted).MarginOf(0, 0, 6), Txt(scanTime == default ? "正在扫描本机…" : $"上次刷新  {scanTime:HH:mm:ss}", 12, Hint));
-        var right = Txt(page == "settings" ? "偏好设置修改后自动保存" : page == "dev" ? "仅检测 Windows 本机工具  ·  F5 重新扫描" : IsToolPage ? "仅限 EP1Kit 本机实例  ·  F5 刷新" : page == "logs" ? "最近 300 条操作" : Opt.Refresh == 0 ? "自动刷新已关闭" : $"每 {Opt.Refresh} 秒自动刷新", 12, Hint);
+        var left = H(Glyph("clock", 13, Hint).MarginOf(0, 0, 6), Txt(scanTime == default ? "正在扫描本机…" : $"上次刷新  {scanTime:HH:mm:ss}", 11.5, Hint));
+        var right = Txt(page == "settings" ? "偏好设置修改后自动保存" : page == "dev" ? "仅检测 Windows 本机工具  ·  F5 重新扫描" : IsToolPage ? "仅限 EP1Kit 本机实例  ·  F5 刷新" : page == "logs" ? "最近 300 条操作" : Opt.Refresh == 0 ? "自动刷新已关闭" : $"每 {Opt.Refresh} 秒自动刷新", 11.5, Hint);
         Footer.Put(Pair(left, right));
     }
     public async Task RefreshAll(bool manual = false)
@@ -205,92 +171,42 @@ public partial class MainWindow : Window
         }
         finally { scanning = false; if (scanButton != null) scanButton.IsEnabled = true; }
     }
-    private void Home()
-    {
-        scanButton = Btn("刷新", async () => await RefreshAll(true), "refresh").Tip("刷新服务状态 (F5)"); scanButton.IsEnabled = !scanning;
-        Actions.Put(scanButton, Btn("安装服务", () => Navigate("store"), "plus", "primary").MarginOf(10));
-        homeMetrics = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        homeTable = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
-        homeTabs = H();
-        var search = Search("搜索名称、版本或端口", s => { query = s; UpdateTable(); }, query, 213);
-        var toolbar = Pair(homeTabs, search).MarginOf(21, 0, 20);
-        tableHeading = TableLine(Txt("服务名称", 12, Hint), Txt("版本", 12, Hint).MarginOf(7), Txt("状态", 12, Hint), Txt("端口", 12, Hint), Txt("来源", 12, Hint), Txt("操作", 12, Hint).MarginOf(4));
-        var header = Box(tableHeading, "#F7F9FB", 0, ""); header.BorderThickness = new Thickness(0, 1, 0, 1); header.BorderBrush = B("#EDF0F4");
-        totalLabel = Txt("", 12, Hint);
-        var bottom = Pair(totalLabel, Btn("批量操作", Batch, "layers", "link", 30)).MarginOf(21, 0, 15);
-        var card = Box(Rows("60 39 * 1 46", toolbar, header, homeTable, Rule(), bottom), White, 12);
-        Body.Content = homeLayout = Rows("91 17 *", homeMetrics, new Border(), card);
-        SizeHome(); UpdateHome();
-    }
-    private void SizeHome()
-    {
-        if (homeLayout == null) return;
-        homeLayout.RowDefinitions[0].Height = new GridLength(compact ? 75 : 91);
-        homeLayout.RowDefinitions[1].Height = new GridLength(compact ? 12 : 17);
-    }
-    private void UpdateHome()
-    {
-        if (homeMetrics == null || homeTabs == null) return;
-        int count = services.Count, run = services.Count(x => x.Running);
-        var stats = new UniformGrid { Rows = 1, Columns = 3 }.MarginOf(-7, 0, -7);
-        Border Metric(string title, int n, string icon, string color, string bg)
-        {
-            var shape = Box(Glyph(icon, 23, color), bg, 12, ""); shape.Width = shape.Height = 45;
-            var labels = V(Txt(title, 13, Hint), Number(n.ToString(), 29).MarginOf(0, 1)).Centered();
-            var grid = Pair(labels, shape.Centered()).MarginOf(21, 0, 21);
-            return Box(grid, White, 12).MarginOf(7, 0, 7);
-        }
-        stats.Put(Metric("服务总数", count, "layers", "#4778CD", "#EBF2FE"),
-            Metric("运行中", run, "run", "#0D9C81", "#E2F7F0"),
-            Metric("未运行", count - run, "pause", "#7A8AA0", "#F0F3F7"));
-        homeMetrics.Content = stats;
-        homeTabs.Children.Clear();
-        foreach (var pair in new[] { ("", "全部服务"), ("on", "运行中"), ("off", "未运行") })
-        {
-            bool active = filter == pair.Item1;
-            var button = Btn("", () => { filter = pair.Item1; UpdateHome(); }, "", "flat", 56);
-            button.Width = double.NaN; button.Padding = new Thickness(1, 2, 1, 0);
-            button.Content = Txt(pair.Item2, 13, active ? Green : Hint, active);
-            var b = Box(button, "Transparent", 0, ""); b.BorderThickness = new Thickness(0, 0, 0, active ? 2 : 0); b.BorderBrush = B(Green);
-            homeTabs.Put(b.MarginOf(0, 0, 26));
-        }
-        UpdateTable();
-    }
-    private static Grid TableLine(params UIElement[] parts) => Cols("1.72* 1.16* 1* 0.71* 1* 198", parts).MarginOf(21, 0, 14);
+    private static Grid TableLine(params UIElement[] parts) => Cols("1.95* 1.16* 1* 0.74* 1.05* 190", parts).MarginOf(16, 0, 12);
     private void UpdateTable()
     {
         if (homeTable == null) return;
         var list = V();
         var items = services.Where(x => (filter == "" || (filter == "on") == x.Running) && (x.Title + " " + x.Name + " " + x.Source + " " + x.Port + " " + x.Version + " " + x.DisplayVersion + " " + (x.ConsolePort == 0 ? "" : x.ConsolePort.ToString())).Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (totalLabel != null) totalLabel.Text = $"共 {items.Length} 个服务";
+
         foreach (var x in items)
         {
-            if (list.Children.Count != 0) list.Put(Rule().MarginOf(21, 0, 19));
+            if (list.Children.Count != 0) list.Put(Rule());
             string caption = x.Package == Catalog.Generic ? "系统服务" : x.Name;
-            var label = V(Txt(x.Title, 14, Ink, true), Txt(caption, 11.5, Hint).MarginOf(0, 3)).Centered();
-            var title = Cols("47 *", Logo(x.Package, 36).Left().Centered(), label.MarginOf(0, 0, 6));
+            var label = V(Txt(x.Title, 12.5, Ink, true), Txt(caption, 11, Hint)).Centered();
+            var title = Cols("36 *", Logo(x.Package, 26).Left().Centered(), label.MarginOf(0, 0, 6));
             if (x.Owned) { title.Cursor = Cursors.Hand; title.Background = Brushes.Transparent; title.MouseLeftButtonUp += (_, _) => Details(x); }
             title.Tip(x.Name + (x.Owned ? " · 打开详情" : " · 仅支持启停和重启"));
             var version = VersionCell(x);
             var status = Badge(x.Status, x.Running, x.State is "端口占用" or "引擎离线" or "异常" or "重启中");
-            var port = Mono(x.Port == 0 ? "—" : x.Port.ToString(), 14, BodyInk).Left();
+            var port = Mono(x.Port == 0 ? "—" : x.Port.ToString(), 13, BodyInk).Left();
             if (x.Port > 0) { port.Cursor = Cursors.Hand; port.Tip("复制 " + x.Endpoint); port.MouseLeftButtonUp += (_, _) => Copy(x.Endpoint); }
-            var src = Txt(x.Source, 12.5, BodyInk);
-            var control = Btn(x.Running ? "停止" : "启动", () => ControlRequest(x, x.Running ? "stop" : "start"), x.Running ? "stop" : "start", x.Running ? "stop" : "start", 30);
-            control.Width = 69;
-            var restart = Symbol("restart", "重启服务", () => ControlRequest(x, "restart"), 30).MarginOf(8);
+            var src = Txt(x.Source, 12, BodyInk).Tip(x.Source);
+            var control = Btn(x.Running ? "停止" : "启动", () => ControlRequest(x, x.Running ? "stop" : "start"), x.Running ? "stop" : "start", x.Running ? "stop" : "start", 26);
+            control.Width = 61; control.Padding=new Thickness(5,0,5,0); control.Background=Brushes.Transparent; control.BorderThickness=new Thickness(0);
+            var restart = Symbol("restart", "重启服务", () => ControlRequest(x, "restart"), 27).MarginOf(3);
             restart.IsEnabled = x.Running;
-            var more = Btn("详情", () => Details(x), "", "link", 31).MarginOf(6);
+            var more = Btn("详情", () => Details(x), "", "flat", 28).MarginOf(5);
             var actions = H(control, restart);
             if (x.Owned) actions.Put(more);
-            if (x.HasTools) actions.Put(Btn("管理", () => OpenTool(x), "", "link", 31).Tip("打开" + x.Title + " 专用面板"));
+            if (x.HasTools) actions.Put(Btn("管理", () => OpenTool(x), "", "link", 28).Tip("打开" + x.Title + " 专用面板"));
             var row = TableLine(title, version, status, port, src, actions);
-            row.Height = compact ? 59 : 71; row.Background = Brushes.Transparent;
-            row.MouseEnter += (_, _) => row.Background = B("#FBFDFD");
-            row.MouseLeave += (_, _) => row.Background = Brushes.Transparent;
-            list.Put(row);
+            var line=Box(row,"Transparent",0,"");line.Height=compact ? 41 : 44;
+            line.ContextMenu=ServiceCommands(x);
+            line.MouseEnter+=(_,_)=>line.Background=B("#F0F6FA");
+            line.MouseLeave+=(_,_)=>line.Background=Brushes.Transparent;
+            list.Put(line);
         }
-        if (tableHeading != null) tableHeading.MarginOf(21, 0, 14);
+        if (tableHeading != null) tableHeading.MarginOf(16, 0, 12);
         if (items.Length == 0)
         {
             var empty = V();
@@ -317,7 +233,7 @@ public partial class MainWindow : Window
         {
             if (tableHeading == null || homeTable.Content != viewer || viewer.ViewportWidth <= 0) return;
             double gutter = Math.Max(0, viewer.ActualWidth - viewer.ViewportWidth);
-            tableHeading.MarginOf(21, 0, 14 + gutter);
+            tableHeading.MarginOf(16, 0, 12 + gutter);
         }
         viewer.ScrollChanged += (_, _) => AlignHeading();
         viewer.Loaded += (_, _) => AlignHeading();

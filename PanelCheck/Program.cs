@@ -349,6 +349,21 @@ public class Program
                 items.Add(fake); Call("UpdateHome"); await Pause(250);
                 if (Children<Button>(body).Count(b => Children<TextBlock>(b).Any(t => t.Text == "管理")) != 3 || fake.HasTools) throw new Exception("Windows service exposed an admin action.");
                 Console.WriteLine("PASS Windows service has no admin UI");
+                var menus = Children<Border>(body).Select(b => b.ContextMenu).OfType<ContextMenu>().ToList();
+                MenuItem[] Commands(Instance row) => menus.Single(m => (string)m.Tag == row.Key).Items.OfType<MenuItem>().ToArray();
+                if (!Commands(fake).Select(m => m.Header).SequenceEqual(new[] {"启动","重启"}) || Commands(fake).Last().IsEnabled)
+                    throw new Exception("Unexpected Windows service context menu");
+                foreach (var row in owned)
+                    if (Commands(row).Any(m => (string)m.Header == "打开管理面板") != row.HasTools ||
+                        Commands(row).Any(m => (string)m.Header == "切换版本") != row.CanSwitch)
+                        throw new Exception("Context menu permissions incorrect: " + row.Title);
+                var mysqlMenu = Commands(owned.Single(row => row.Package.Key == "mysql"));
+                mysqlMenu.Single(m => (string)m.Header == "服务详情").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                await Pause();
+                if (!dialog.IsVisible || !Children<TextBlock>(dialog).Any(t => t.Text.Contains(prefix + "mysql")))
+                    throw new Exception("Service details from context menu failed");
+                Call("Dismiss");
+                Console.WriteLine("PASS context menus and service details");
                 await Save("lab-list"); items.Remove(fake);
                 await Press("Nginx 配置"); await Save("lab-nginx");
                 var editor = Children<TextBox>(body).Single(t => t.AcceptsReturn);

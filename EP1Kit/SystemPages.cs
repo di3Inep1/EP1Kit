@@ -4,37 +4,63 @@ public partial class MainWindow
 {
     private void LogPage()
     {
-        Actions.Put(Btn("打开日志目录", () => OpenPath(store.LogDirectory), "folder"), Btn("刷新", DrawPage, "refresh").MarginOf(10));
         var feed = V();
         var view = Scroll(feed);
-        var logs = store.ReadLog();
+        var counts = Txt("",12,Hint);
+        var levels = new ComboBox { Width=104, Height=28, MinHeight=28, FontSize=12 };
+        var logs = Array.Empty<string[]>();
+        string query = "";
         void Filter(string term)
         {
+            query = term;
+            var match = term.Trim();
+            string? level = levels.SelectedIndex>0 ? levels.SelectedItem as string : null;
             feed.Children.Clear();
-            foreach (var entry in logs.Where(s => s.Contains(term.Trim(), StringComparison.OrdinalIgnoreCase)))
+            int total=0;
+            foreach (var parts in logs)
             {
-                var parts = entry.Split('\t', 3);
-                if (parts.Length != 3) continue;
-                var level = Txt(parts[1], 12, parts[1] == "错误" ? Danger : parts[1] == "成功" ? Green : Hint, true);
-                feed.Put(Rule(), Cols("166 62 *", Mono(parts[0], 13, Hint), level, Txt(parts[2], 13, BodyInk, false, true)).MarginOf(20, 13, 20, 13));
+                if ((level!=null && parts[1]!=level) || !parts.Any(p=>p.Contains(match,StringComparison.OrdinalIgnoreCase))) continue;
+                var severity = Txt(parts[1],12,parts[1] switch {"错误"=>Danger,"成功"=>Green,_=>Hint});
+                var copy = Symbol("copy","复制此条记录",()=>Copy(string.Join("  ", parts)),24);
+                var row = Cols("156 64 * 24",Mono(parts[0],12.5,Hint),severity,
+                    Txt(parts[2],12.5,BodyInk,false,true).MarginOf(0,4,8,4), copy).MarginOf(16,3,12,3);
+                feed.Put(row, Rule());
+                total++;
             }
-            if (feed.Children.Count == 0) feed.Put(Txt(logs.Length == 0 ? "还没有操作记录。安装、启停和归档记录会出现在这里。" : "未找到匹配的记录。", 13, Hint, false, true).MarginOf(20, 28, 20));
+            counts.Text=total==logs.Length ? $"共 {total} 条" : $"匹配 {total} / {logs.Length} 条";
+            if (total==0) feed.Put(Txt(logs.Length == 0 ? "还没有操作记录。安装、启停和归档记录会出现在这里。" : "未找到匹配的记录。", 12.5, Hint, false, true).MarginOf(16, 22, 16));
             view.ScrollToTop();
         }
-        Filter("");
-        var top = Pair(Txt("本机操作记录", 15, Ink, true), Search("搜索操作记录", Filter)).MarginOf(20, 14, 20, 14);
-        var labels = Pad(Cols("166 62 *", Txt("时间", 12, Hint), Txt("级别", 12, Hint), Txt("操作内容", 12, Hint)), 20, 10);
-        Body.Content = Box(Rows("a a *", top, Box(labels, Pale, 0, ""), view), White, 12);
+        bool loading=false;
+        void Reload()
+        {
+            string? selected=levels.SelectedItem as string;
+            logs=store.ReadLog().Select(s=>s.Split('\t',3)).Where(parts=>parts.Length==3).ToArray();
+            var keys=logs.Select(p=>p[1]).Distinct().Prepend("所有级别").ToArray();
+            loading=true;
+            levels.ItemsSource=keys;
+            levels.SelectedIndex=Math.Max(0,Array.IndexOf(keys,selected));
+            loading=false;
+            Filter(query);
+        }
+        levels.SelectionChanged+=(_,_)=>{if(!loading) Filter(query);};
+        Actions.Put(Btn("打开日志目录", () => OpenPath(store.LogDirectory), "folder"), Btn("刷新", Reload, "refresh").MarginOf(8));
+        Reload();
+        var top=Pair(H(levels,counts.MarginOf(12)),Search("搜索操作记录",Filter,"",234)).MarginOf(14,0,14);
+        var labels=Cols("156 64 *",Txt("时间",12,Hint),Txt("级别",12,Hint),Txt("操作内容",12,Hint)).MarginOf(16,0,12);
+        Body.Content=Rows("42 1 28 1 *",top,Rule(),Box(labels,Pale,0,""),Rule(),view);
     }
     private static Border Section(string title, params UIElement[] children)
     {
-        var panel = V(Txt(title, 15, Ink, true).MarginOf(0, 0, 0, 12)); panel.Put(children);
-        var card = Box(panel, White, 12, Line); card.Padding = new Thickness(20, 16, 20, 16);
-        return card.MarginOf(0, 0, 0, 13);
+        var head=Cols("a *",Txt(title,13,Green,true),Rule().Centered().MarginOf(11));
+        var panel=V(head.MarginOf(0,17,0,5));panel.Put(children);
+        return Box(panel,White,0,"");
     }
     private static Grid SettingRow(string name, string note, FrameworkElement control)
     {
-        return Pair(V(Txt(name, 13, Ink, true), Txt(note, 12, Hint, false, true).MarginOf(0, 5, 15)).Centered(), control).MarginOf(0, 8, 0, 8);
+        var row=Cols("154 * a",Txt(name,12.5,Ink,true),Txt(note,12,Hint,false,true).MarginOf(0,0,14),control);
+        row.MinHeight=32;
+        return row.MarginOf(0,6,0,6);
     }
     private FrameworkElement EnvironmentContent()
     {
@@ -43,7 +69,8 @@ public partial class MainWindow
         var status = H(Badge(engine.Message, engine.Ready, !engine.Ready), Txt(engine.Ready ? "Linux 容器  ·  " + engine.Version : "", 12, Hint).MarginOf(12));
         var machine = Environment.OSVersion.Version;
         bool admin = Native.IsAdministrator();
-        var detail = V(Pair(status, action), Txt("新装实例使用本机 Docker 引擎。镜像会带上各服务所需的运行库，RabbitMQ 包含 Erlang 和 Web 管理控制台。", 13, BodyInk, false, true).MarginOf(0, 15, 0, 14));
+        var detail = V(Pair(status, action).MarginOf(0,3),
+            Txt("服务运行在本机 Linux 容器内，所需依赖随镜像提供。RabbitMQ 镜像包含 Erlang 和管理控制台。",12,Hint,false,true).MarginOf(0,6,0,10));
         if (!engine.Ready) detail.Put(HintBar(EngineNotice, true).MarginOf(0, 0, 0, 12));
         detail.Put(Rule(), SettingRow("安装帮助", "查看 Docker Desktop 的 Windows 安装要求。", Btn("官方指南", () => Runner.Open("https://docs.docker.com/desktop/setup/install/windows-install/"), "open", "link")));
         content.Put(Section("Docker 运行环境", detail), Section("本机信息",
@@ -53,7 +80,7 @@ public partial class MainWindow
             DataRow("系统服务", $"已读取 {windows.Count} 个 Windows 服务，已接入 {services.Count(x => x.Origin == Origin.Windows)} 个"),
             DataRow("运行时", ".NET " + Environment.Version + "  ·  Windows Desktop")));
         content.Put(WorkspacePanel());
-        return Scroll(content);
+        return Scroll(content.MarginOf(18,0,18,16));
     }
     private void OpenDesktop()
     {
@@ -68,22 +95,17 @@ public partial class MainWindow
     }
     private Border WorkspacePanel()
     {
-        var path = Txt(store.Root, 15, Ink, true).Tip(store.Root);
-        var folder = Box(Glyph("folder", 22, Green), Light, 10, ""); folder.Width = folder.Height = 43;
-        var actions = H(Btn("打开目录", () => OpenPath(store.Root), "open").MarginOf(0, 0, 9), Btn("更改目录", WorkspaceDialog, "folder", "primary"));
-        var title = Cols("57 * a", folder.Left(), V(path, Txt("配置、日志和新实例文件的保存位置", 12, Hint).MarginOf(0, 4)).Centered(), actions);
-        var parts = new UniformGrid { Columns = 4, Rows = 1 }.MarginOf(-4, 0, -4);
+        var path = Mono(store.Root,13.5,Ink,true).Tip(store.Root);
+        var actions = H(Btn("打开目录", () => OpenPath(store.Root), "open","link").MarginOf(0,0,8), Btn("更改目录", WorkspaceDialog, "folder"));
+        var title = Cols("154 * a", Txt("配置与数据位置",12.5,Ink,true), path.MarginOf(0,0,12), actions);
+        var parts = H();
         foreach (var (name, dir) in new[] { ("服务数据", "data"), ("网站", "sites"), ("配置", "config"), ("操作日志", "logs") })
         {
             string location = Path.Combine(store.Root, dir);
-            var b = Btn("", () => OpenPath(location), "", "flat", 43); b.Width = double.NaN;
-            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            b.Padding = new Thickness(11, 0, 10, 0);
-            b.Content = Pair(H(Glyph("folder", 15, Green).MarginOf(0, 0, 8), Txt(name, 12, BodyInk)), Txt(dir, 11, Hint));
-            b.Background = B(Pale);
-            b.Tip(location); parts.Put(b.MarginOf(4, 0, 4));
+            parts.Put(Btn(name,()=>OpenPath(location),"folder","link",28).Tip(location).MarginOf(0,0,10));
         }
-        return Section("工作目录", title.MarginOf(0, 0, 0, 16), parts);
+        return Section("工作目录",title.MarginOf(0,7,0,7),Rule(),
+            Cols("147 *",Txt("快速打开",12.5,Ink,true),parts).MarginOf(0,5,0,3));
     }
     private void WorkspaceDialog()
     {

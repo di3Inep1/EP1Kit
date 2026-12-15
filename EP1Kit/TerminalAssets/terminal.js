@@ -36,7 +36,7 @@
     const term = new Terminal({
       cursorBlink:false, cursorStyle:'block', cursorInactiveStyle:'outline',
       fontFamily:'Cascadia Mono, Consolas, Microsoft YaHei UI, monospace',
-      fontSize:15, lineHeight:1.16, scrollback:5000, allowProposedApi:false,
+      fontSize:m.fontSize, lineHeight:1.12, scrollback:5000, allowProposedApi:false,
       allowTransparency:false, rightClickSelectsWord:false, disableStdin:true,
       theme:{ background:'#112033', foreground:'#E0EAF5', cursor:'#58E6C3', cursorAccent:'#112033',
         selectionBackground:'#36567A', black:'#223348', red:'#FF8087', green:'#66E1B8', yellow:'#EEC46E',
@@ -56,7 +56,8 @@
     term.attachCustomKeyEventHandler(e => {
       if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) return true;
       const key=e.key.toLowerCase();
-      let type = key==='tab' ? (e.shiftKey ? 'prev':'next') :
+      let type = (key==='+' || key==='=') ? 'larger' : key==='-' ? 'smaller' : key==='0' ? 'resetSize' :
+        key==='tab' ? (e.shiftKey ? 'prev':'next') :
         e.shiftKey ? ({t:'new',w:'close',c:'copy',v:'paste'})[key] : null;
       if (!type) return true;
       e.preventDefault();
@@ -91,6 +92,13 @@
     }
     if(!s || m.generation!==s.generation) return;
     switch(m.type) {
+      case 'font':
+        if (s.term.options.fontSize!==m.fontSize) {
+          s.term.options.fontSize=m.fontSize;
+          fit(s);
+          if(current===s) requestAnimationFrame(()=>fit(s));
+        }
+        break;
       case 'focus': show(s); break;
       case 'drop': destroy(s); break;
       case 'enable': s.term.options.disableStdin=false; break;

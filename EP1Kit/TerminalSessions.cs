@@ -168,7 +168,7 @@ public partial class MainWindow
         {
             var core=web.CoreWebView2;
             if(core?.Source==TerminalUrl)
-                core.PostWebMessageAsJson(JsonSerializer.Serialize(new {type,id=t.Id,generation=t.Generation,text,active=activeTerminal==t}));
+                core.PostWebMessageAsJson(JsonSerializer.Serialize(new {type,id=t.Id,generation=t.Generation,text,active=activeTerminal==t,fontSize=Opt.TerminalFontSize}));
         }
         catch (Exception ex) when(ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
@@ -204,6 +204,9 @@ public partial class MainWindow
             case "prev": CycleTerminal(-1);break;
             case "close": CloseTerminal(t);break;
             case "new": ChooseTerminal();break;
+            case "larger": SetTerminalFont(Opt.TerminalFontSize+1);break;
+            case "smaller": SetTerminalFont(Opt.TerminalFontSize-1);break;
+            case "resetSize": SetTerminalFont(Preferences.DefaultTerminalFont);break;
             case "copy":
                 if (Text().Length>0) Copy(Text()); else Toast("请先选中要复制的终端文字。");
                 break;

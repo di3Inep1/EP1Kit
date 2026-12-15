@@ -282,6 +282,53 @@ internal static class TerminalCheck
                 var parent=Environment.GetEnvironmentVariable("PATH",EnvironmentVariableTarget.User);
                 Button? Action(string title)=>ButtonFor(btn=>Children<TextBlock>(btn).Any(b=>b.Text==title));
                 ComboBox? Combo(string name)=>Children<ComboBox>(dialog).SingleOrDefault(b=>b.Tag as string=="env-"+name);
+                static void CheckBounds(FrameworkElement parent,FrameworkElement? item,string label)
+                {
+                    if (item==null || !item.IsVisible || !item.IsEnabled || item.ActualWidth<=0 || item.ActualHeight<=0)
+                        throw new Exception(label+" unavailable");
+                    var bounds=item.TransformToAncestor(parent).TransformBounds(new Rect(item.RenderSize));
+                    var area=new Rect(parent.RenderSize);
+                    area.Inflate(1,1); // Allow for WPF layout rounding.
+                    if (!area.Contains(bounds)) throw new Exception(label+" clipped at "+bounds+" in "+area);
+                }
+                async Task OpenVersionStrip(object tab,int oldCols,int oldRows,int maxBadges)
+                {
+                    int cols=(int)Get(tab,"Cols")!, rows=(int)Get(tab,"Rows")!;
+                    var actual=await Script(tab,"return t.cols+'x'+t.rows;");
+                    if (actual!=$"{cols}x{rows}" || cols<=oldCols || rows<=oldRows)
+                        throw new Exception($"Unexpected terminal grid {actual}, host {cols}x{rows}, baseline {oldCols}x{oldRows}");
+                    var strip=(FrameworkElement)Main("environmentStrip")!;
+                    if (strip.ActualHeight is <30 or >34) throw new Exception("Environment strip height "+strip.ActualHeight);
+                    var buttons=Children<Button>(strip).Where(b=>b.IsVisible).ToArray();
+                    var badges=buttons.Where(b=>b.Tag as string=="env-badge").ToArray();
+                    var more=buttons.SingleOrDefault(b=>b.Tag as string=="env-more");
+                    int total=((DevInstall[])Get(tab,"Tools")!).Length;
+                    int hidden=total-badges.Length;
+                    if (badges.Length<1 || badges.Length>maxBadges || hidden<0 || (hidden>0)!=(more!=null))
+                        throw new Exception($"Unexpected badge count {badges.Length}/{total}, overflow {more!=null}");
+                    foreach(var badge in badges) CheckBounds(strip,badge,"tool badge");
+                    if(more!=null)
+                    {
+                        CheckBounds(strip,more,"overflow button");
+                        if(!Children<TextBlock>(more).Any(x=>x.Text=="+"+hidden)) throw new Exception("Incorrect overflow count");
+                    }
+                    Console.WriteLine($"PASS {w.ActualWidth}x{w.ActualHeight} grid {actual} (was {oldCols}x{oldRows}), strip {strip.ActualHeight}, tools {badges.Length}+{hidden}");
+                    await Press(more??Action("环境版本")!);
+                    await Until(()=>Combo("node")!=null,"active tab version editor");
+                    if (!ReferenceEquals(tab,Active()) || Combo("node")?.SelectedItem is not ComboBoxItem {Tag:DevInstall node} ||
+                        node.FilePath!=versions[0].FilePath) throw new Exception("Editor opened for wrong tab");
+                }
+                void CheckVersionDialog()
+                {
+                    CheckBounds(w,dialog,"version dialog");
+                    if (dialog.ActualWidth is <620 or >650 || dialog.ActualHeight>585)
+                        throw new Exception($"Unexpected version dialog {dialog.ActualWidth}x{dialog.ActualHeight}");
+                    var picker=Combo("node")!;
+                    CheckBounds(dialog,picker,"Node.js selector");
+                    if (picker.ActualHeight is <26 or >30) throw new Exception("Version selector height "+picker.ActualHeight);
+                    foreach(var label in new[]{"取消","新建标签","应用并重启"}) CheckBounds(dialog,Action(label),label);
+                    Console.WriteLine($"PASS version dialog {dialog.ActualWidth}x{dialog.ActualHeight}, selector {picker.ActualHeight}");
+                }
                 async Task ChooseNode(DevInstall node)
                 {
                     await Until(()=>Combo("node")!=null,"Node.js picker available");
@@ -355,16 +402,56 @@ internal static class TerminalCheck
                 await Input(cmd,"node -p \"process.platform + ' / ' + process.arch\"\r");
                 await Expect(cmd,"^win32 / x64$","host architecture");
                 await Save(w,Web(),"unified");
-                await Press(Action("环境版本")!);
-                await Until(()=>Combo("node")!=null,"active tab version editor");
+                await OpenVersionStrip(cmd,97,22,3);
                 await SaveFrame(w,"tab-versions");
+                CheckVersionDialog();
                 Call("Dismiss");
+                var initialTabs=Tabs();
+                var connections=initialTabs.Select(t=>Get(t,"Connection")).ToArray();
+                void CheckTerminalPrefs(int font,bool compact)
+                {
+                    using var config=JsonDocument.Parse(File.ReadAllText(store.ConfigFile));
+                    if(config.RootElement.GetProperty("TerminalFontSize").GetInt32()!=font ||
+                       config.RootElement.GetProperty("CompactNavigation").GetBoolean()!=compact)
+                        throw new Exception("Terminal preferences not saved in the preview workspace");
+                    if(!ReferenceEquals(Active(),cmd) || !Tabs().SequenceEqual(initialTabs) ||
+                       initialTabs.Where((t,i)=>Field(t,"State")!="已连接" || !ReferenceEquals(Get(t,"Connection"),connections[i])).Any())
+                        throw new Exception("View change interrupted a live session");
+                    Console.WriteLine($"PASS saved font {font}, compact sidebar {compact}, connections unchanged");
+                }
+                async Task VerifyFont(int expected)
+                {
+                    await Until(()=>store.Settings.TerminalFontSize==expected,"terminal font "+expected);
+                    var timer=Stopwatch.StartNew();
+                    foreach(var tab in initialTabs)
+                        while(await Script(tab,"return String(t.options.fontSize);")!=expected.ToString())
+                        {
+                            if(timer.Elapsed.TotalSeconds>5) throw new Exception("Incorrect xterm font in "+Field(tab,"Title"));
+                            await Task.Delay(60);
+                        }
+                    CheckTerminalPrefs(expected,false);
+                }
+                Call("SetTerminalFont",15);
+                await VerifyFont(15);
+                await Script(cmd,"t.textarea.dispatchEvent(new KeyboardEvent('keydown',{key:'0',code:'Digit0',ctrlKey:true,bubbles:true,cancelable:true})); return 'done';");
+                await VerifyFont(13);
+                var sidebar=(ColumnDefinition)Main("NavigationWidth")!;
+                var expanded=sidebar.ActualWidth;
+                var viewport=Web().ActualWidth;
+                Call("ToggleSidebar");
+                await Until(()=>sidebar.ActualWidth is >0 and <=60 && Web().ActualWidth>viewport+75,"collapsed sidebar gives space to terminal");
+                CheckTerminalPrefs(13,true);
+                await Save(w,Web(),"terminal-slim");
+                Call("ToggleSidebar");
+                await Until(()=>Math.Abs(sidebar.ActualWidth-expanded)<1 && Math.Abs(Web().ActualWidth-viewport)<1,"expanded sidebar restored");
+                CheckTerminalPrefs(13,false);
                 w.Width=960; w.Height=650;
                 await Task.Delay(600);
                 await Save(w,Web(),"unified-small");
-                await Press(Action("环境版本")!);
+                await OpenVersionStrip(cmd,74,16,2);
                 await ChooseNode(versions[1]);
                 await SaveFrame(w,"tab-versions-small");
+                CheckVersionDialog();
                 await Press(Action("应用并重启")!);
                 await Press(Action("取消")!);
                 if(Field(cmd,"Generation")!="1")throw new Exception("Cancel restarted tab");

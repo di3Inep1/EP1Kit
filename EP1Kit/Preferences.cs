@@ -12,6 +12,7 @@ public sealed partial class Storage
     {
         if (!StartPages.Contains(values.StartPage) || !CloseModes.Contains(values.CloseMode) || !ShellKinds.Contains(values.ShellKind)
             || values.Refresh is < 0 or > 600 || (values.Refresh > 0 && values.Refresh < 5) || values.ShellFolder == null
+            || values.TerminalFontSize is < Preferences.SmallestTerminalFont or > Preferences.LargestTerminalFont
             || values.DevChoices == null || values.DevFolders == null || values.WindowsServices == null
             || values.DevFolders.Any(string.IsNullOrWhiteSpace) || values.DevChoices.Values.Any(string.IsNullOrWhiteSpace)
             || values.WindowsServices.Any(p => p.Key.StartsWith("phpstudy",StringComparison.OrdinalIgnoreCase) || p.Value is < 0 or > 65535)

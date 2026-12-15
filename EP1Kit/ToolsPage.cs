@@ -31,19 +31,20 @@ public partial class MainWindow
     }
     private static FrameworkElement CenterNotice(Package pkg, string title, string note, Button? action = null)
     {
-        var icon = Logo(pkg, 58);
-        var a = Txt(title, 18, Ink, true); a.TextAlignment = TextAlignment.Center;
-        var b = Txt(note, 13, Hint, false, true); b.MaxWidth = 500; b.TextAlignment = TextAlignment.Center;
-        var group = V(icon, a.MarginOf(0, 17), b.MarginOf(0, 8));
-        if (action != null) { action.HorizontalAlignment = HorizontalAlignment.Center; group.Put(action.MarginOf(0, 22)); }
+        var icon = Logo(pkg, 38);
+        var a = Txt(title, 15, Ink, true); a.TextAlignment = TextAlignment.Center;
+        var b = Txt(note, 12.5, Hint, false, true); b.MaxWidth = 475; b.TextAlignment = TextAlignment.Center;
+        b.LineHeight=21;
+        var group = V(icon, a.MarginOf(0, 11), b.MarginOf(0, 6));
+        if (action != null) { action.HorizontalAlignment = HorizontalAlignment.Center; group.Put(action.MarginOf(0, 15)); }
         group.HorizontalAlignment = HorizontalAlignment.Center;
-        return Box(group.Centered(), White, 12, Line, 24);
+        return group.Centered().MarginOf(18,12,18,32);
     }
     private static FrameworkElement Loading(string message = "正在读取本机实例…")
     {
-        var label = Txt(message, 13, Hint, false, true);
+        var label = Txt(message, 12.5, Hint, false, true);
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        return Box(label, White, 10, "", 15);
+        return Box(label, White, 0, "", 12);
     }
     private void ToolPage()
     {
@@ -64,7 +65,7 @@ public partial class MainWindow
         }
         int index = Math.Max(0, Array.FindIndex(all, i => i.Id == selectedTools.GetValueOrDefault(page)));
         var x = all[index]; selectedTools[page] = x.Id;
-        var select = new ComboBox { ItemsSource = all.Select(s => $"{(s.Name.Length > 13 ? s.Name[..10] + "…" : s.Name)}  ·  {s.DisplayVersion}  ·  {s.Port}").ToArray(), Width = 234, FontSize = 12.5, SelectedIndex = index };
+        var select = new ComboBox { ItemsSource = all.Select(s => $"{(s.Name.Length > 13 ? s.Name[..10] + "…" : s.Name)}  ·  {s.DisplayVersion}  ·  {s.Port}").ToArray(), Width = 239, FontSize = 12, MinHeight=30, Height=30, SelectedIndex = index };
         bool resetting = false;
         select.SelectionChanged += (_, _) =>
         {
@@ -97,14 +98,14 @@ public partial class MainWindow
         VerticalContentAlignment = VerticalAlignment.Top,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-        Background = B("#14273A"),
-        Foreground = B("#DFEBF3"),
+        Background = B("#112033"),
+        Foreground = B("#E0EAF5"),
         CaretBrush = B("#7DF5D3"),
         SelectionBrush = B("#468A92"),
-        Padding = new Thickness(15, 13, 15, 13),
+        Padding = new Thickness(13,10,13,10),
         BorderThickness = new Thickness(0),
         FontFamily = new FontFamily("Consolas, Microsoft YaHei UI"),
-        FontSize = 14
+        FontSize = 13
     };
     private static FrameworkElement GridViewOf(GridResult report)
     {
@@ -118,13 +119,13 @@ public partial class MainWindow
             Background = B(White),
             BorderThickness = new Thickness(0),
             RowBackground = B(White),
-            AlternatingRowBackground = B("#FAFCFD"),
+            AlternatingRowBackground = B("#FAFBFC"),
             GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
             HorizontalGridLinesBrush = B("#EAF0F4"),
             HeadersVisibility = DataGridHeadersVisibility.Column,
-            ColumnHeaderHeight = 36,
-            RowHeight = 34,
-            FontSize = 12.5,
+            ColumnHeaderHeight = 29,
+            RowHeight = 28,
+            FontSize = 12,
             Foreground = B(BodyInk),
             SelectionUnit = DataGridSelectionUnit.CellOrRowHeader,
             ClipboardCopyMode = DataGridClipboardCopyMode.IncludeHeader,
@@ -132,22 +133,22 @@ public partial class MainWindow
             EnableColumnVirtualization = true
         };
         var hs = new Style(typeof(DataGridColumnHeader));
-        hs.Setters.Add(new Setter(Control.BackgroundProperty, B("#F0F4F8")));
+        hs.Setters.Add(new Setter(Control.BackgroundProperty, B(Pale)));
         hs.Setters.Add(new Setter(Control.ForegroundProperty, B(BodyInk)));
-        hs.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
-        hs.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
-        hs.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(11, 0, 10, 0)));
+        hs.Setters.Add(new Setter(Control.BorderBrushProperty, B(Line)));
+        hs.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0,0,1,1)));
+        hs.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(9,0,8,0)));
         table.ColumnHeaderStyle = hs;
         var item = new Style(typeof(TextBlock));
         item.Setters.Add(new Setter(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center));
-        item.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(10, 0, 9, 0)));
+        item.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(8,0,7,0)));
         item.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis));
         item.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding("Text") { RelativeSource = RelativeSource.Self }));
         for (int i = 0; i < report.Headers.Length; i++)
         {
             var column = new DataGridTextColumn
             {
-                Header = Txt(report.Headers[i], 12.5, BodyInk, true),
+                Header = Txt(report.Headers[i], 12, BodyInk, true),
                 Binding = new Binding($"[{i}]"),
                 ElementStyle = item,
                 CanUserSort = false,
@@ -164,7 +165,7 @@ public partial class MainWindow
             overlay.Put(empty.MarginOf(0, 28));
         }
         var caption = Txt((report.Truncated ? $"已显示前 {report.Rows.Count} 条" : $"共 {report.Rows.Count} 条记录") + "   ·   选中单元格后按 Ctrl+C 复制", 11.5, Hint).MarginOf(11, 0, 7);
-        return Rows("* 1 34", overlay, Rule(), caption);
+        return Rows("* 1 26", overlay, Rule(), caption);
     }
     private void SiteEditor(LocalAdmin local)
     {
@@ -173,14 +174,15 @@ public partial class MainWindow
         var names = site.Files().ToList();
         string current = configSelection.GetValueOrDefault(x.Id) ?? "default.conf";
         if (!names.Contains(current)) current = names.FirstOrDefault() ?? "default.conf";
-        var select = new ComboBox { MinWidth = 165, MaxWidth = 245 };
+        var select = new ComboBox { MinWidth=155, MaxWidth=214, MinHeight=28, Height=28, FontSize=12.5 };
         var status = Txt("", 12, Hint);
         var editor = Editor("");
         var fileState = Txt("", 12, Hint);
-        var count = Txt("", 12, Hint);
+        var count = Txt("", 11.5, Hint);
+        var position = Txt("",11.5,BodyInk);
         string? baseline = null;
         bool loading = false;
-        var history = Btn("备份记录", History, "clock", "normal", 32);
+        var history = Btn("备份记录", History, "clock", "flat", 28);
         void Mark()
         {
             int lines = editor.Text.Count(c => c == '\n') + 1;
@@ -202,6 +204,16 @@ public partial class MainWindow
             loading = false; dirtyConfig = baseline == null || initial != null; Mark();
         }
         editor.TextChanged += (_, _) => { if (!loading) { dirtyConfig = true; Mark(); } };
+        void Locate()
+        {
+            if (!editor.IsLoaded || editor.LineCount < 1) return;
+            int line = editor.GetLineIndexFromCharacterIndex(editor.CaretIndex);
+            if (line < 0) return;
+            int column=editor.CaretIndex-editor.GetCharacterIndexFromLineIndex(line);
+            position.Text=$"行 {line+1}，列 {column+1}";
+        }
+        editor.Loaded+=(_,_)=>Locate();
+        editor.SelectionChanged+=(_,_)=>Locate();
         select.SelectionChanged += (_, _) =>
         {
             if (loading || select.SelectedItem is not string file || file == current) return;
@@ -251,12 +263,11 @@ public partial class MainWindow
             await Perform("保存 Nginx 配置", p => site.Apply(current, baseline, draft, p), () => LoadFile(current), x.Running ? "配置已保存并平滑重载" : "配置已保存，启动后生效");
         }
         LoadFile(current);
-        var top = Pair(H(select, Btn("新建配置", NewFile, "plus", "link", 32).MarginOf(7)),
-            H(history, Btn("网站目录", () => OpenPath(site.Web), "folder", "normal", 32).MarginOf(9)));
-        var actions = H(Btn("检查配置", Test, "check").MarginOf(0, 0, 10), Btn(x.Running ? "保存并重载" : "保存配置", Save, "refresh", "primary"));
-        var fileLine = Pair(status.MarginOf(0, 0, 16), count);
-        var bottom = Pair(fileState, actions);
-        Body.Content = Box(Rows("a a * a", top, fileLine.MarginOf(0, 13, 0, 12), editor, bottom.MarginOf(0, 15)), White, 12, Line, 18);
+        var open=Btn("网站目录",()=>OpenPath(site.Web),"folder","flat",28);
+        var files=H(select,Btn("新建配置",NewFile,"plus","link",28).MarginOf(5),history.MarginOf(3),open.MarginOf(3));
+        var actions=H(Btn("检查配置",Test,"check").MarginOf(0,0,7),Btn(x.Running?"保存并重载":"保存配置",Save,"refresh","primary"));
+        var bottom=Pair(status.MarginOf(0,0,10),H(fileState,position.MarginOf(16),count.MarginOf(16)));
+        Body.Content=Rows("43 * 29",Pair(files,actions).MarginOf(13,0,13),editor,bottom.MarginOf(13,0,13));
     }
 }
 

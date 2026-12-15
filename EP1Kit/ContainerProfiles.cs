@@ -2,10 +2,11 @@ namespace EP1Kit;
 
 public partial class MainWindow
 {
-    private void ContainerEditor(TerminalTab t)
+    private void ContainerEditor(TerminalTab t,string? highlight=null)
     {
         if(t.Row is not ContainerRow row) return;
         var extra=Input(t.ExtraBins,12000);extra.Tag="container-dirs";
+        extra.Height=30;extra.FontSize=12;
         var list=V();
         var view=Scroll(list);view.MaxHeight=Math.Clamp(ActualHeight-405,140,339);
         var hint=Txt("选择版本只影响新开的容器 Shell，不会安装工具或修改镜像。",12,Hint,false,true);
@@ -56,8 +57,9 @@ public partial class MainWindow
                     Draw();
                 };
                 if(list.Children.Count>0) list.Put(Rule());
-                list.Put(VersionRow(group.Key,combo,picked?.Bin??$"检测到 {items.Count} 个安装目录"));
+                list.Put(VersionRow(group.Key,combo,picked?.Bin??$"检测到 {items.Count} 个安装目录",highlight));
             }
+            highlight=null;
             if(list.Children.Count==0) list.Put(Txt("未找到开发工具。可以补充容器内的安装目录后重新扫描。",13,Hint,true,true).MarginOf(10,21,10,21));
             UpdateHint("只调整本标签的进程环境。目录由多个工具共用时，未指定的命令也可能从该目录加载。");
         }
@@ -92,8 +94,8 @@ public partial class MainWindow
         var button=Btn("扫描",Scan,"refresh");
         Pop("环境版本  ·  "+t.Title,V(HintBar("仅使用当前 Linux 容器内的工具。版本来自元数据或目录名，未识别时请按路径核对。"),
             Field("补充容器内目录（可选）  ·  多个目录用冒号分隔",Pair(extra,button.MarginOf(9))).MarginOf(0,15),
-            Box(view,White,8,Line,7).MarginOf(0,14),hint.MarginOf(0,12)),
-            [reset,Btn("取消",Dismiss),open,apply],700);
+            Box(view,White,4,Line,4).MarginOf(0,10),hint.MarginOf(0,9)),
+            [reset,Btn("取消",Dismiss),open,apply],636,dense:true);
         Scan();
     }
 }

@@ -10,8 +10,7 @@ public partial class MainWindow
         var button = Btn("", () => SwitchDialog(x), "", "flat", 29);
         button.Width = 88; button.Padding = new Thickness(7, 0, 6, 0);
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        button.Background = B("#EFF5FA");
-        button.Content = Cols("* 18", Mono(x.DisplayVersion, 13, "#285879", true), Glyph("down", 13, "#557990").Right());
+        button.Content = Cols("* 15", Mono(x.DisplayVersion, 13, BodyInk), Glyph("down", 12, Hint).Right());
         return button.Left().Tip(tooltip + "  ·  切换版本");
     }
     private void SwitchDialog(Instance x)

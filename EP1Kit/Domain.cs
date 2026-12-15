@@ -128,6 +128,9 @@ public class Preferences
     public string CloseMode { get; set; } = "ask";
     public string ShellKind { get; set; } = "cmd";
     public string ShellFolder { get; set; } = "";
+    public const int SmallestTerminalFont=11, DefaultTerminalFont=13, LargestTerminalFont=20;
+    public int TerminalFontSize { get; set; } = DefaultTerminalFont;
+    public bool CompactNavigation { get; set; }
     public bool FoldServices { get; set; } = true;
 }
 public class Options : Preferences

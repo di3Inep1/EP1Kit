@@ -10,7 +10,7 @@ public partial class MainWindow
     private static string RefreshTitle(int sec) => sec == 0 ? "关闭" : $"每 {sec} 秒";
     private static ComboBox Selector(string[] keys, string[] labels, string active, Action<string> choose, double width = 178)
     {
-        var input = new ComboBox { Width = width, ItemsSource = labels, SelectedIndex = Array.IndexOf(keys, active), Height = 36 };
+        var input = new ComboBox { Width = width, ItemsSource = labels, SelectedIndex = Array.IndexOf(keys, active), Height = 30, MinHeight = 30, FontSize = 12.5 };
         input.SelectionChanged += (_, _) => { if (input.SelectedIndex >= 0) choose(keys[input.SelectedIndex]); };
         return input;
     }
@@ -35,7 +35,7 @@ public partial class MainWindow
         var tabs = H();
         foreach (var (key, title, icon) in new[] { ("general","常规","settings"), ("services","服务与容器","layers"),
                  ("developer","开发与终端","terminal"), ("backup","备份与恢复","archive") })
-            tabs.Put(Btn(title, () => { settingsTab = key; DrawPage(); }, icon, settingsTab == key ? "soft" : "flat", 34).MarginOf(0,0,10));
+            tabs.Put(StripTab(title, () => { settingsTab = key; DrawPage(); }, settingsTab == key, icon));
         var body = settingsTab switch
         {
             "services" => ServicePreferences(),
@@ -43,7 +43,7 @@ public partial class MainWindow
             "backup" => BackupPreferences(),
             _ => GeneralPreferences()
         };
-        Body.Content = Rows("a *", tabs.MarginOf(0,0,0,15), Scroll(body));
+        Body.Content = Rows("36 1 *", tabs.MarginOf(7), Rule(), Scroll(body.MarginOf(18,0,18,16)));
     }
     private StackPanel GeneralPreferences()
     {
@@ -53,9 +53,9 @@ public partial class MainWindow
         var home = Selector(Storage.StartPages, StartTitles, Opt.StartPage, key => SavePref(p => p.StartPage = key, "已保存，下次启动生效"));
         var close = Selector(Storage.CloseModes, CloseTitles, Opt.CloseMode, key => SavePref(p => p.CloseMode = key, "关闭行为已更新"));
         return V(WorkspacePanel(), Section("启动与窗口",
-            SettingRow("启动后打开", "选择下次打开 EP1Kit 时首先显示的页面。", home), Rule(),
-            SettingRow("点击关闭按钮时", "收起后单击右下角托盘图标可恢复，右键可退出程序。", close), Rule(),
-            SettingRow("自动刷新", "定时更新服务管理、服务商店和 Docker 列表。按 F5 可手动刷新。", refresh)));
+            SettingRow("启动后打开", "下次启动时首先显示的页面。", home), Rule(),
+            SettingRow("点击关闭按钮时", "单击托盘图标恢复窗口，右键可退出。", close), Rule(),
+            SettingRow("自动刷新", "定时更新服务、商店和 Docker 列表。按 F5 手动刷新。", refresh)));
     }
     private async Task RefreshServicePrefs()
     {
@@ -74,7 +74,7 @@ public partial class MainWindow
         fold.Click += (_, _) => SavePref(p => p.FoldServices = fold.IsChecked == true, "重新进入 Docker 管理时生效");
         var added = V();
         if (Opt.WindowsServices.Count == 0)
-            added.Put(Box(Txt("尚未手动接入服务。可从本机已注册的 Windows 服务中选择。", 12.5, Hint, false, true), Pale, 8, "", 13));
+            added.Put(Txt("尚未手动接入 Windows 服务。", 12, Hint).MarginOf(0,4,0,8));
         foreach (var (name, _) in Opt.WindowsServices.OrderBy(i => i.Key))
         {
             var win = windows.FirstOrDefault(x => string.Equals(x.Id,name,StringComparison.OrdinalIgnoreCase));
@@ -87,15 +87,15 @@ public partial class MainWindow
                     if (!SavePref(p => p.WindowsServices.Remove(name), "已移除手动接入记录")) return;
                     Dismiss(); DrawPage(); await RefreshServicePrefs();
                 }), "", "link", 30);
-            added.Put(Rule(), Cols("* 108 a", info.MarginOf(0,0,10), Badge(win?.Status ?? "未找到", win?.Running == true, win == null), remove).MarginOf(0,12,0,12));
+            added.Put(Rule(), Cols("* 108 a", info.MarginOf(0,0,10), Badge(win?.Status ?? "未找到", win?.Running == true, win == null), remove).MarginOf(0,6,0,6));
         }
         return V(Section("识别范围",
-            SettingRow("Windows 中间件服务", "在服务管理中显示本机中间件。关闭自动识别后，手动接入的服务仍会显示。", detect), Rule(),
-            SettingRow("EP1Kit 服务容器", "进入 Docker 管理时将这些容器收在列表底部，优先显示其他容器。", fold)),
+            SettingRow("Windows 中间件服务", "关闭自动识别后，仍显示手动接入的服务。", detect), Rule(),
+            SettingRow("EP1Kit 服务容器", "在 Docker 列表底部收起，优先显示其他容器。", fold)),
             Section($"手动接入  ·  {Opt.WindowsServices.Count}",
-                SettingRow("其他 Windows 服务", "可查看状态、启动、停止和重启。接入和移除都不会更改服务状态。", Btn("添加服务", SelectWindows, "plus")),
+                SettingRow("其他 Windows 服务", "可查看状态、启停和重启。接入与移除不会改变服务状态。", Btn("添加服务", SelectWindows, "plus")),
                 added),
-            HintBar("Nginx、MySQL 和 RabbitMQ 专用面板只连接 EP1Kit 安装的本机实例。Docker 管理可查看本机全部容器。"));
+            Cols("23 *", Glyph("info",14,Hint).Left(), Txt("专用面板仅管理 EP1Kit 安装的本机实例。Docker 管理显示本机全部容器。",12,Hint,false,true)).MarginOf(0,13));
     }
     private void SelectWindows()
     {
@@ -136,9 +136,9 @@ public partial class MainWindow
     }
     private void AboutDialog()
     {
-        var title = V(Txt("EP1Kit", 24, Ink, true), Txt("你的本地开发工具箱", 13, Hint).MarginOf(0, 4));
-        var badge = Box(Glyph("layers", 30, Green), Light, 12, ""); badge.Width = badge.Height = 56;
-        var content = V(Cols("72 *", badge.Left(), title), Rule().MarginOf(0,20,0,10),
+        var title = V(Txt("EP1Kit", 21, Ink, true), Txt("你的本地开发工具箱", 12, Hint).MarginOf(0,2));
+        var badge = new Image { Source=Icon, Width=42, Height=42, Stretch=Stretch.Uniform };
+        var content = V(Cols("57 *", badge.Left(), title), Rule().MarginOf(0,14,0,7),
             DataRow("作者", "die in ep1"), DataRow("版本", "v" + typeof(App).Assembly.GetName().Version!.ToString(3) + "  ·  Windows x64"),
             DataRow("运行时", ".NET " + Environment.Version), DataRow("工作目录", store.Root, () => Copy(store.Root)));
         Pop("关于 EP1Kit", content, [Btn("第三方许可", Licenses, "info"), Btn("关闭", Dismiss, "", "primary")], 490);
